@@ -1,4 +1,4 @@
-package dev.tracker.notes;
+package dev.tracker.extras;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -7,7 +7,7 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 
-/** An exercise added to one workout of a split (see ExtrasController). */
+/** An exercise added to one workout of a split (see ExtrasService). */
 @Entity
 @Table(name = "workout_extra")
 public class WorkoutExtra {

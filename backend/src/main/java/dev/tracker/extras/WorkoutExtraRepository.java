@@ -1,4 +1,4 @@
-package dev.tracker.notes;
+package dev.tracker.extras;
 
 import org.springframework.data.jpa.repository.JpaRepository;
 

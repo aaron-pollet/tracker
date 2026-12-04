@@ -52,7 +52,8 @@ function cleanNotes(raw: unknown): Record<string, string> {
 }
 
 /**
- * A small map kept on this device and synced to the server as a whole (PUT replaces it).
+ * A small value (the active split, the notes, the extras) kept on this device and synced to the server as a
+ * whole (PUT replaces it).
  * Edits mark it dirty until the server confirms them; while dirty, the server's copy doesn't overwrite it.
  */
 class LocalDoc<T> {
@@ -121,13 +122,12 @@ export class TrackerStore {
   private retryTimer: ReturnType<typeof setTimeout> | null = null;
   private syncing: Promise<void> | null = null;
 
-  /** Active workout split. Synced like a day: changed locally first, pushed when the server is reachable. */
-  private readonly prefs = read<{ activeSplit?: string; dirty?: boolean }>(PREFS_KEY, {});
-  readonly activeSplitId = signal(
-    isSplitId(this.prefs.activeSplit) ? this.prefs.activeSplit : DEFAULT_SPLIT,
+  /** Active workout split. Changed locally first, pushed when the server is reachable. */
+  private readonly splitDoc = new LocalDoc(PREFS_KEY, 'activeSplit', (raw) =>
+    isSplitId(raw) ? raw : DEFAULT_SPLIT,
   );
+  readonly activeSplitId = this.splitDoc.value.asReadonly();
   readonly activeSplit = computed(() => findSplit(this.activeSplitId()));
-  private prefsDirty = !!this.prefs.dirty;
 
   /** Standing notes on exercises ("split/workout/slot" -> text). */
   private readonly notesDoc = new LocalDoc(NOTES_KEY, 'notes', cleanNotes);
@@ -225,10 +225,8 @@ export class TrackerStore {
 
   setActiveSplit(id: string) {
     if (!isSplitId(id) || id === this.activeSplitId()) return;
-    this.activeSplitId.set(id);
-    this.prefsDirty = true;
-    this.savePrefs();
-    this.pushPrefs();
+    this.splitDoc.change(id);
+    this.pushSplit();
   }
 
   /** Sets or (with empty text) removes the note on one exercise slot. */
@@ -271,6 +269,10 @@ export class TrackerStore {
     this.pushExtras();
   }
 
+  private pushSplit() {
+    return this.pushDoc(this.splitDoc, (activeSplit) => this.api.putPrefs({ activeSplit }));
+  }
+
   private pushNotes() {
     return this.pushDoc(this.notesDoc, (notes) => this.api.putNotes({ notes }));
   }
@@ -294,31 +296,6 @@ export class TrackerStore {
       if (doc.value() === sent) {
         doc.dirty = false;
         doc.save();
-      }
-      this.succeeded();
-      return true;
-    } catch (e) {
-      this.failed(e);
-      return false;
-    }
-  }
-
-  private savePrefs() {
-    write(PREFS_KEY, { activeSplit: this.activeSplitId(), dirty: this.prefsDirty });
-  }
-
-  private async pushPrefs(): Promise<boolean> {
-    if (!this.prefsDirty) return true;
-    if (!this.settings.configured()) {
-      this.sync.set('local');
-      return false;
-    }
-    const sent = this.activeSplitId();
-    try {
-      await this.request(this.api.putPrefs({ activeSplit: sent }));
-      if (this.activeSplitId() === sent) {
-        this.prefsDirty = false;
-        this.savePrefs();
       }
       this.succeeded();
       return true;
@@ -384,21 +361,24 @@ export class TrackerStore {
     this.sync.set('syncing');
     const pushed = await Promise.all([
       ...Object.keys(this.dirty).map((s) => this.flush(s)),
-      this.pushPrefs(),
+      this.pushSplit(),
       this.pushNotes(),
       this.pushExtras(),
     ]);
     if (pushed.includes(false)) return;
     let server: Day[];
     try {
-      const prefs = await this.request(this.api.getPrefs());
-      if (!this.prefsDirty && isSplitId(prefs?.activeSplit)) {
-        this.activeSplitId.set(prefs.activeSplit);
-        this.savePrefs();
-      }
-      this.notesDoc.pull((await this.request(this.api.getNotes()))?.notes);
-      this.extrasDoc.pull((await this.request(this.api.getExtras()))?.extras);
-      server = await this.request(this.api.list());
+      const [prefs, notes, extras, days] = await Promise.all([
+        this.request(this.api.getPrefs()),
+        this.request(this.api.getNotes()),
+        this.request(this.api.getExtras()),
+        this.request(this.api.list()),
+      ]);
+      // No split chosen on the server yet: keep this device's.
+      if (isSplitId(prefs?.activeSplit)) this.splitDoc.pull(prefs.activeSplit);
+      this.notesDoc.pull(notes?.notes);
+      this.extrasDoc.pull(extras?.extras);
+      server = days;
     } catch (e) {
       this.failed(e);
       return;

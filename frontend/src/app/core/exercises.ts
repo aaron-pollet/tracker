@@ -254,6 +254,38 @@ export const EXERCISE_GROUPS: { label: string; items: { id: string; name: string
     items: g.items.map(([id, name]) => ({ id, name })),
   }));
 
+/** One catalog entry in search results; `used` marks one already in the workout (shown, not pickable). */
+export interface CatalogItem {
+  id: string;
+  name: string;
+  used: boolean;
+}
+
+/** Lower-case, without accents or punctuation, for matching search words. */
+export const foldText = (s: string) =>
+  s
+    .toLowerCase()
+    .normalize('NFKD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-z0-9 ]+/g, ' ');
+
+/**
+ * The catalog filtered by a search: every word must appear in the exercise's name or its group's label.
+ * Groups with no match are left out; an empty search returns the whole catalog.
+ */
+export function searchCatalog(
+  query: string,
+  used: ReadonlySet<string>,
+): { label: string; items: CatalogItem[] }[] {
+  const words = foldText(query).split(/\s+/).filter(Boolean);
+  return EXERCISE_GROUPS.map((g) => ({
+    label: g.label,
+    items: g.items
+      .filter((x) => words.every((w) => foldText(`${x.name} ${g.label}`).includes(w)))
+      .map((x) => ({ ...x, used: used.has(x.id) })),
+  })).filter((g) => g.items.length);
+}
+
 /** Exercises similar to `id` (same movement pattern), in catalog order. */
 export const similarTo = (id: string): string[] => SIMILAR[id] ?? [];
 

@@ -11,7 +11,10 @@ A personal log for a 29-week cut: calories and macros, morning weight, workouts 
 ## How it works
 
 - **Offline-first.** Every edit is written to `localStorage` immediately and the day is marked dirty. Dirty days are `PUT` to the API (debounced) and stay queued across restarts until the server confirms them. See `frontend/src/app/core/tracker.store.ts`.
-- **Sync.** Runs on start, whenever the app comes back to the foreground, and when the network returns. It pushes pending days first, then pulls all days; server data replaces local data only for days with no unsynced edits.
+- **Sync.** Runs on start, whenever the app comes back to the foreground, and when the network returns. It pushes pending changes first, then pulls the split, notes, extras and days in parallel; server data replaces local data only where there are no unsynced edits. The split, notes and extras are each a small `LocalDoc` synced as a whole.
+- **Code layout.**
+  - Frontend: `core/` holds the domain as plain, unit-tested functions (`day.model`, `day-math`, `splits`, `exercises`, `workout-session` for the timer and set entry) plus the store. Pages are thin components: they read signals from the store and apply edits with `store.update(date, fn)`. The Train tab is split into `WorkoutTimer`, `ExerciseCard` (presentational: inputs in, outputs out) and `AddExercise`.
+  - Backend: one package per feature (`day`, `notes`, `extras`, `settings`, `security`). Controllers do HTTP and validation only; services hold the transactions and the replace-all logic; repositories are Spring Data.
 - **API.** `GET /api/days?from&to`, `GET|PUT|DELETE /api/days/{yyyy-mm-dd}`. `PUT` replaces the whole day, so retries are harmless. Tables: `day_log`, `food_entry`, `workout_set`, `app_setting`, `exercise_note`, `workout_extra` (`backend/src/main/resources/db/migration`).
 - **Auth: email + password, one user.** Until you sign in, the app shows only a sign-in screen; your log isn't even loaded.
   - There is no sign-up and no users table. Your account is two Render env vars: `TRACKER_LOGIN_EMAIL` and `TRACKER_PASSWORD_HASH` (a bcrypt hash; the password itself is stored nowhere).

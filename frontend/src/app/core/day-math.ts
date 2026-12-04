@@ -1,4 +1,4 @@
-import { addDays } from './dates';
+import { addDays, fmtShort } from './dates';
 import { Day, Days, Food, SetEntry } from './day.model';
 import { ExerciseOption, Split, WorkoutDef } from './splits';
 
@@ -54,13 +54,27 @@ export const filled = (x: SetEntry | undefined) => !!x && (x.kg != null || x.rep
 export const workoutDone = (d: Day | undefined) =>
   !!d?.workout && Object.values(d.workout.sets).some((sets) => sets.some(filled));
 
+/**
+ * Dates with a workout, newest first. Cached per `days` object: the store replaces the object on every
+ * change, so the cache can't go stale, and lookups for many exercises share one sort.
+ */
+const workoutDatesCache = new WeakMap<Days, string[]>();
+function workoutDates(days: Days): string[] {
+  let ks = workoutDatesCache.get(days);
+  if (!ks) {
+    ks = Object.keys(days)
+      .filter((k) => days[k].workout)
+      .sort()
+      .reverse();
+    workoutDatesCache.set(days, ks);
+  }
+  return ks;
+}
+
 /** The most recent earlier day with any sets logged for this exercise, whatever workout or split it was in. */
 export function lastSets(days: Days, s: string, exId: string) {
-  const ks = Object.keys(days)
-    .filter((k) => k < s && days[k].workout)
-    .sort()
-    .reverse();
-  for (const k of ks) {
+  for (const k of workoutDates(days)) {
+    if (k >= s) continue;
     const sets = days[k].workout!.sets[exId];
     if (sets?.some(filled)) return { date: k, sets };
   }
@@ -97,6 +111,16 @@ export function recentFoods(days: Days): Food[] {
     }
   }
   return out;
+}
+
+/** "Last (1 Dec): 50kg×7, BW×10", or a first-time hint. */
+export function lastSetsLabel(last: { date: string; sets: SetEntry[] } | null): string {
+  if (!last) return 'First time: start light, 3–4 reps in reserve.';
+  const sets = last.sets
+    .filter(filled)
+    .map((x) => `${x.kg != null ? x.kg + 'kg' : 'BW'}×${x.reps ?? '–'}`)
+    .join(', ');
+  return `Last (${fmtShort(last.date)}): ${sets}`;
 }
 
 export const r0 = (n: number) => Math.round(n).toLocaleString('en-GB');
