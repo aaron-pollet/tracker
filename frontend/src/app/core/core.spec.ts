@@ -1,7 +1,8 @@
 import { addDays, diffDays, fromStr, toStr } from './dates';
-import { avgWeight, lastSets, recentFoods, suggestType, totals } from './day-math';
+import { avgWeight, defaultOption, lastSets, recentFoods, suggestWorkout, totals, workoutDone } from './day-math';
 import { Days, emptyDay, hasData, normalizeDay } from './day.model';
 import { GOAL_W, KCAL, MAINT_AFTER, targetFor } from './plan';
+import { findSplit, findWorkout, SPLITS } from './splits';
 
 const day = (date: string, patch: Partial<ReturnType<typeof emptyDay>> = {}) => ({ ...emptyDay(date), ...patch });
 
@@ -51,17 +52,62 @@ describe('day math', () => {
     expect(avgWeight({}, '2026-12-09')).toBeNull();
   });
 
-  it('alternates workouts and finds the last session per exercise', () => {
+  it('rotates through the split and finds the last session per exercise', () => {
+    const full = findSplit('fullbody');
+    const apo = findSplit('apollonian');
     const days: Days = {
-      '2026-12-08': day('2026-12-08', { workout: { type: 'A', sets: { squat: [{ kg: 80, reps: 8 }] } } }),
-      '2026-12-10': day('2026-12-10', { workout: { type: 'B', sets: {} } }),
-      '2026-12-12': day('2026-12-12', { workout: { type: 'A', sets: { squat: [{ kg: null, reps: null }] } } }),
+      '2026-12-08': day('2026-12-08', { workout: { split: 'fullbody', type: 'A', sets: { squat: [{ kg: 80, reps: 8 }] } } }),
+      '2026-12-10': day('2026-12-10', { workout: { split: 'fullbody', type: 'B', sets: { row: [{ kg: 50, reps: 10 }] } } }),
+      '2026-12-12': day('2026-12-12', {
+        workout: { split: 'apollonian', type: 'lower', sets: { squat: [{ kg: null, reps: null }] } },
+      }),
+      '2026-12-14': day('2026-12-14', { workout: { split: 'apollonian', type: 'upper', sets: { bench: [{ kg: 60, reps: 8 }] } } }),
     };
-    expect(suggestType({}, '2026-12-08')).toBe('A');
-    expect(suggestType(days, '2026-12-11')).toBe('A');
-    expect(suggestType(days, '2026-12-13')).toBe('B');
-    // the 12th has only empty sets, so the 8th is the last real squat session
-    expect(lastSets(days, '2026-12-14', 'A', 'squat')?.date).toBe('2026-12-08');
+    expect(suggestWorkout({}, '2026-12-08', full).id).toBe('A');
+    expect(suggestWorkout(days, '2026-12-11', full).id).toBe('A');
+    // the rotation only looks at the split's own days, and wraps around
+    expect(suggestWorkout(days, '2026-12-13', apo).id).toBe('upper');
+    expect(suggestWorkout(days, '2026-12-15', apo).id).toBe('hybrid');
+    expect(suggestWorkout({ x: day('x', { workout: { split: 'apollonian', type: 'lower', sets: { squat: [{ kg: 90, reps: 6 }] } } }) }, 'y', apo).id).toBe('upper');
+    // history is per exercise across splits; the 12th only has empty squat sets
+    expect(lastSets(days, '2026-12-20', 'squat')?.date).toBe('2026-12-08');
+  });
+
+  it('counts a workout as done only once a set is logged, and only done workouts advance the rotation', () => {
+    const apo = findSplit('apollonian');
+    const opened = day('2026-12-01', { workout: { split: 'apollonian', type: 'upper', sets: { bench: [{ kg: null, reps: null }] } } });
+    const logged = day('2026-12-02', { workout: { split: 'apollonian', type: 'upper', sets: { bench: [{ kg: 60, reps: null }] } } });
+    expect(workoutDone(opened)).toBe(false);
+    expect(workoutDone(logged)).toBe(true);
+    expect(workoutDone(day('2026-12-03', { tennis: true }))).toBe(false);
+    expect(suggestWorkout({ [opened.date]: opened }, '2026-12-05', apo).id).toBe('upper');
+    expect(suggestWorkout({ [logged.date]: logged }, '2026-12-05', apo).id).toBe('hybrid');
+  });
+
+  it('picks the alternative logged today, else the one used most recently', () => {
+    const slot = findWorkout(findSplit('apollonian'), 'upper')!.blocks[0][0]; // bench / dips / weighted push-ups
+    expect(defaultOption({}, '2026-12-20', slot)).toBe('bench');
+    const days: Days = {
+      '2026-12-01': day('2026-12-01', { workout: { split: 'apollonian', type: 'upper', sets: { bench: [{ kg: 60, reps: 8 }] } } }),
+      '2026-12-05': day('2026-12-05', { workout: { split: 'apollonian', type: 'upper', sets: { dips: [{ kg: 0, reps: 10 }] } } }),
+      '2026-12-20': day('2026-12-20', { workout: { split: 'apollonian', type: 'upper', sets: { wpushup: [{ kg: 10, reps: 8 }] } } }),
+    };
+    expect(defaultOption(days, '2026-12-10', slot)).toBe('dips');
+    expect(defaultOption(days, '2026-12-20', slot)).toBe('wpushup');
+  });
+
+  it('defines splits with unique ids and no exercise twice in one workout', () => {
+    expect(new Set(SPLITS.map((s) => s.id)).size).toBe(SPLITS.length);
+    for (const split of SPLITS) {
+      expect(new Set(split.workouts.map((w) => w.id)).size).toBe(split.workouts.length);
+      for (const w of split.workouts) {
+        const slots = w.blocks.flat();
+        const exIds = slots.flatMap((sl) => sl.options.map((o) => o.id));
+        expect(new Set(slots.map((sl) => sl.id)).size, `${split.id}/${w.id} slot ids`).toBe(slots.length);
+        expect(new Set(exIds).size, `${split.id}/${w.id} exercise ids`).toBe(exIds.length);
+        for (const id of [split.id, w.id, ...exIds]) expect(id).toMatch(/^[A-Za-z0-9-]{1,40}$/);
+      }
+    }
   });
 
   it('lists distinct recent foods, newest first', () => {
@@ -91,13 +137,21 @@ describe('normalizeDay', () => {
       weight: 104.6,
       tennis: false,
       foods: [{ name: 'Food', kcal: 150, p: 0, c: 0, f: 0 }],
-      workout: { type: 'A', sets: { squat: [{ kg: 80, reps: null }] } },
+      workout: { split: 'fullbody', type: 'A', sets: { squat: [{ kg: 80, reps: null }] } },
+    });
+  });
+
+  it('keeps the split of newer days', () => {
+    expect(normalizeDay({ date: '2026-12-07', workout: { split: 'apollonian', type: 'lower', sets: {} } })?.workout).toEqual({
+      split: 'apollonian',
+      type: 'lower',
+      sets: {},
     });
   });
 
   it('rejects bad dates and drops invalid workouts and weights', () => {
     expect(normalizeDay({ date: 'yesterday' })).toBeNull();
-    expect(normalizeDay({ date: '2026-12-07', weight: 5, workout: { type: 'C' } })).toMatchObject({
+    expect(normalizeDay({ date: '2026-12-07', weight: 5, workout: { type: 'no spaces' } })).toMatchObject({
       weight: null,
       workout: null,
     });

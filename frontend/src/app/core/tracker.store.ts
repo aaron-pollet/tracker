@@ -4,12 +4,14 @@ import { firstValueFrom, Observable, timeout } from 'rxjs';
 import { addDays, todayStr } from './dates';
 import { Day, Days, emptyDay, hasData, normalizeDay } from './day.model';
 import { ApiService } from './api.service';
+import { DEFAULT_SPLIT, findSplit, isSplitId } from './splits';
 import { SettingsService } from './settings.service';
 
 export type SyncState = 'local' | 'syncing' | 'waking' | 'synced' | 'offline' | 'unauthorized' | 'error';
 
 const DAYS_KEY = 'tracker-days-v1';
 const DIRTY_KEY = 'tracker-dirty-v1';
+const PREFS_KEY = 'tracker-prefs-v1';
 const DEBOUNCE_MS = 600;
 const WAKING_AFTER_MS = 3000;
 const REQUEST_TIMEOUT_MS = 90_000; // Render's free tier can take ~1 min to wake
@@ -63,6 +65,12 @@ export class TrackerStore {
   private retryTimer: ReturnType<typeof setTimeout> | null = null;
   private syncing: Promise<void> | null = null;
 
+  /** Active workout split. Synced like a day: changed locally first, pushed when the server is reachable. */
+  private readonly prefs = read<{ activeSplit?: string; dirty?: boolean }>(PREFS_KEY, {});
+  readonly activeSplitId = signal(isSplitId(this.prefs.activeSplit) ? this.prefs.activeSplit : DEFAULT_SPLIT);
+  readonly activeSplit = computed(() => findSplit(this.activeSplitId()));
+  private prefsDirty = !!this.prefs.dirty;
+
   readonly curDay = computed(() => this.days()[this.cur()] ?? emptyDay(this.cur()));
   readonly isToday = computed(() => this.cur() === todayStr());
 
@@ -107,6 +115,8 @@ export class TrackerStore {
     const src = Array.isArray(raw) ? raw : raw && typeof raw === 'object' ? Object.values((raw as any).days ?? raw) : [];
     const incoming = src.map((v) => normalizeDay(v)).filter((d): d is Day => !!d);
     if (!incoming.length) return 0;
+    const split = (raw as any)?.activeSplit;
+    if (isSplitId(split)) this.setActiveSplit(split);
     this.days.update((all) => {
       const next = { ...all };
       incoming.forEach((d) => (next[d.date] = d));
@@ -118,7 +128,50 @@ export class TrackerStore {
   }
 
   exportJson(): string {
-    return JSON.stringify({ app: 'tracker', version: 1, exportedAt: new Date().toISOString(), days: this.days() }, null, 2);
+    return JSON.stringify(
+      {
+        app: 'tracker',
+        version: 2,
+        exportedAt: new Date().toISOString(),
+        activeSplit: this.activeSplitId(),
+        days: this.days(),
+      },
+      null,
+      2,
+    );
+  }
+
+  setActiveSplit(id: string) {
+    if (!isSplitId(id) || id === this.activeSplitId()) return;
+    this.activeSplitId.set(id);
+    this.prefsDirty = true;
+    this.savePrefs();
+    this.pushPrefs();
+  }
+
+  private savePrefs() {
+    write(PREFS_KEY, { activeSplit: this.activeSplitId(), dirty: this.prefsDirty });
+  }
+
+  private async pushPrefs(): Promise<boolean> {
+    if (!this.prefsDirty) return true;
+    if (!this.settings.configured()) {
+      this.sync.set('local');
+      return false;
+    }
+    const sent = this.activeSplitId();
+    try {
+      await this.request(this.api.putPrefs({ activeSplit: sent }));
+      if (this.activeSplitId() === sent) {
+        this.prefsDirty = false;
+        this.savePrefs();
+      }
+      this.succeeded();
+      return true;
+    } catch (e) {
+      this.failed(e);
+      return false;
+    }
   }
 
   /* ---------- sync ---------- */
@@ -175,10 +228,15 @@ export class TrackerStore {
 
   private async doSync() {
     this.sync.set('syncing');
-    const pushed = await Promise.all(Object.keys(this.dirty).map((s) => this.flush(s)));
+    const pushed = await Promise.all([...Object.keys(this.dirty).map((s) => this.flush(s)), this.pushPrefs()]);
     if (pushed.includes(false)) return;
     let server: Day[];
     try {
+      const prefs = await this.request(this.api.getPrefs());
+      if (!this.prefsDirty && isSplitId(prefs?.activeSplit)) {
+        this.activeSplitId.set(prefs.activeSplit);
+        this.savePrefs();
+      }
       server = await this.request(this.api.list());
     } catch (e) {
       this.failed(e);

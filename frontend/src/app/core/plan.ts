@@ -27,42 +27,6 @@ export const MACROS: Record<number, [number, number, number]> = {
   2600: [180, 80, 290],
 };
 
-export type WorkoutType = 'A' | 'B';
-export interface Exercise {
-  id: string;
-  name: string;
-  sets: number;
-  reps: string;
-}
-
-const ex = (id: string, name: string, sets: number, reps: string): Exercise => ({ id, name, sets, reps });
-
-export const WORKOUTS: Record<WorkoutType, Exercise[]> = {
-  A: [
-    ex('squat', 'Barbell back squat', 3, '6–8'),
-    ex('dbbench', 'Flat dumbbell bench press', 3, '8–10'),
-    ex('pulldown', 'Lat pulldown', 3, '8–12'),
-    ex('rdl', 'Romanian deadlift', 3, '8–10'),
-    ex('ohp', 'Seated DB shoulder press', 2, '10–12'),
-    ex('curl', 'Biceps curl', 2, '10–15'),
-    ex('plank', 'Plank (reps = seconds)', 3, '30–60 s'),
-  ],
-  B: [
-    ex('legpress', 'Leg press', 3, '8–12'),
-    ex('incline', 'Incline dumbbell press', 3, '8–10'),
-    ex('row', 'Seated cable row', 3, '8–12'),
-    ex('legcurl', 'Leg curl', 3, '10–12'),
-    ex('pullup', 'Assisted pull-up', 3, '6–10'),
-    ex('lateral', 'Cable lateral raise', 2, '12–15'),
-    ex('pushdown', 'Triceps rope pushdown', 2, '10–15'),
-    ex('carry', "Farmer's carry (reps = metres)", 3, '30–40 m'),
-  ],
-};
-
-export type DayPlan = 'rest' | 'tennis' | 'lift';
-/** Indexed by Date.getDay(): Sunday..Saturday. */
-export const DOW_PLAN: DayPlan[] = ['rest', 'tennis', 'lift', 'rest', 'lift', 'rest', 'lift'];
-
 export interface Target {
   week: number;
   kcal: number;

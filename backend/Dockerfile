@@ -1,5 +1,5 @@
 # Build stage: compile and package the Spring Boot jar.
-FROM eclipse-temurin:21-jdk AS build
+FROM eclipse-temurin:25-jdk AS build
 WORKDIR /app
 COPY .mvn .mvn
 COPY mvnw pom.xml ./
@@ -8,7 +8,7 @@ COPY src src
 RUN ./mvnw -B -q package -DskipTests
 
 # Run stage: small JRE image, non-root user.
-FROM eclipse-temurin:21-jre
+FROM eclipse-temurin:25-jre
 WORKDIR /app
 RUN useradd --system --uid 10001 tracker
 COPY --from=build /app/target/tracker-*.jar app.jar

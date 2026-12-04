@@ -47,7 +47,7 @@ class DayApiTests {
                 {"name":"Greek yoghurt","kcal":150,"p":25,"c":8,"f":2},
                 {"name":"Chicken","kcal":330,"p":62,"c":0,"f":7}""",
                 """
-                {"type":"A","sets":{"squat":[{"kg":80,"reps":8},{"kg":null,"reps":null},{"kg":82.5,"reps":6}]}}""");
+                {"split":"fullbody","type":"A","sets":{"squat":[{"kg":80,"reps":8},{"kg":null,"reps":null},{"kg":82.5,"reps":6}]}}""");
         mvc.perform(authed(put("/api/days/2026-12-07")).contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(status().isOk());
 
@@ -58,6 +58,7 @@ class DayApiTests {
                 .andExpect(jsonPath("$.foods.length()").value(2))
                 .andExpect(jsonPath("$.foods[0].name").value("Greek yoghurt"))
                 .andExpect(jsonPath("$.foods[1].p").value(62.0))
+                .andExpect(jsonPath("$.workout.split").value("fullbody"))
                 .andExpect(jsonPath("$.workout.type").value("A"))
                 // the skipped middle set is preserved as an empty entry so set numbers stay aligned
                 .andExpect(jsonPath("$.workout.sets.squat.length()").value(3))
@@ -69,7 +70,7 @@ class DayApiTests {
     void putReplacesFoodsAndWorkout() throws Exception {
         mvc.perform(authed(put("/api/days/2026-12-08")).contentType(MediaType.APPLICATION_JSON).content(day(
                         "2026-12-08", "{\"name\":\"A\",\"kcal\":1},{\"name\":\"B\",\"kcal\":2}",
-                        "{\"type\":\"B\",\"sets\":{\"row\":[{\"kg\":50,\"reps\":10}]}}")))
+                        "{\"split\":\"fullbody\",\"type\":\"B\",\"sets\":{\"row\":[{\"kg\":50,\"reps\":10}]}}")))
                 .andExpect(status().isOk());
         mvc.perform(authed(put("/api/days/2026-12-08")).contentType(MediaType.APPLICATION_JSON).content(day(
                         "2026-12-08", "{\"name\":\"C\",\"kcal\":3}", "null")))
@@ -106,8 +107,45 @@ class DayApiTests {
     void rejectsMismatchedDateAndInvalidBody() throws Exception {
         mvc.perform(authed(put("/api/days/2026-12-09")).contentType(MediaType.APPLICATION_JSON)
                 .content(day("2026-12-10", "", "null"))).andExpect(status().isBadRequest());
+        // workout without a split
         mvc.perform(authed(put("/api/days/2026-12-09")).contentType(MediaType.APPLICATION_JSON)
-                .content(day("2026-12-09", "", "{\"type\":\"Z\",\"sets\":{}}"))).andExpect(status().isBadRequest());
+                .content(day("2026-12-09", "", "{\"type\":\"upper\",\"sets\":{}}"))).andExpect(status().isBadRequest());
+        // malformed ids
+        mvc.perform(authed(put("/api/days/2026-12-09")).contentType(MediaType.APPLICATION_JSON)
+                .content(day("2026-12-09", "", "{\"split\":\"apollonian\",\"type\":\"up per\",\"sets\":{}}")))
+                .andExpect(status().isBadRequest());
+        mvc.perform(authed(put("/api/days/2026-12-09")).contentType(MediaType.APPLICATION_JSON)
+                .content(day("2026-12-09", "", "{\"split\":\"apollonian\",\"type\":\"upper\",\"sets\":{\"<b>\":[]}}")))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void storesApollonianWorkoutWithChosenAlternatives() throws Exception {
+        String body = day("2026-12-11", "",
+                """
+                {"split":"apollonian","type":"upper","sets":{"dips":[{"kg":10,"reps":8}],"revrow":[{"kg":null,"reps":15}]}}""");
+        mvc.perform(authed(put("/api/days/2026-12-11")).contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isOk());
+        mvc.perform(authed(get("/api/days/2026-12-11")))
+                .andExpect(jsonPath("$.workout.split").value("apollonian"))
+                .andExpect(jsonPath("$.workout.type").value("upper"))
+                .andExpect(jsonPath("$.workout.sets.dips[0].kg").value(10.0))
+                .andExpect(jsonPath("$.workout.sets.revrow[0].reps").value(15));
+    }
+
+    @Test
+    void activeSplitSettingRoundTrips() throws Exception {
+        mvc.perform(authed(put("/api/settings")).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"activeSplit\":\"apollonian\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.activeSplit").value("apollonian"));
+        mvc.perform(authed(get("/api/settings"))).andExpect(jsonPath("$.activeSplit").value("apollonian"));
+        // null leaves it unchanged; malformed ids are rejected
+        mvc.perform(authed(put("/api/settings")).contentType(MediaType.APPLICATION_JSON).content("{\"activeSplit\":null}"))
+                .andExpect(jsonPath("$.activeSplit").value("apollonian"));
+        mvc.perform(authed(put("/api/settings")).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"activeSplit\":\"drop table\"}")).andExpect(status().isBadRequest());
+        mvc.perform(get("/api/settings")).andExpect(status().isUnauthorized());
     }
 
     @Test

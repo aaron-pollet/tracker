@@ -1,4 +1,4 @@
-import { WorkoutType } from './plan';
+import { DEFAULT_SPLIT } from './splits';
 
 /** Mirrors the backend's DayDto. */
 export interface Food {
@@ -15,7 +15,10 @@ export interface SetEntry {
 }
 
 export interface Workout {
-  type: WorkoutType;
+  /** Split id from splits.ts. */
+  split: string;
+  /** Workout id within the split. */
+  type: string;
   sets: Record<string, SetEntry[]>;
 }
 
@@ -31,6 +34,7 @@ export type Days = Record<string, Day>;
 
 export const emptyDay = (date: string): Day => ({ date, weight: null, tennis: false, foods: [], workout: null });
 
+const ID = /^[A-Za-z0-9-]{1,40}$/;
 const n = (v: unknown) => {
   const x = typeof v === 'number' ? v : parseFloat(String(v ?? '').replace(',', '.'));
   return Number.isFinite(x) ? x : 0;
@@ -55,12 +59,14 @@ export function normalizeDay(raw: unknown, date?: string): Day | null {
     : [];
   let workout: Workout | null = null;
   const w = r['workout'];
-  if (w && (w.type === 'A' || w.type === 'B')) {
+  if (w && ID.test(String(w.type ?? ''))) {
     const sets: Record<string, SetEntry[]> = {};
     for (const [id, list] of Object.entries(w.sets ?? {})) {
       if (Array.isArray(list)) sets[id] = list.map((s: any) => ({ kg: nOrNull(s?.kg), reps: nOrNull(s?.reps) }));
     }
-    workout = { type: w.type, sets };
+    // Days logged before splits existed carry only "A"/"B": those belong to the full-body split.
+    const split = ID.test(String(w.split ?? '')) ? String(w.split) : DEFAULT_SPLIT;
+    workout = { split, type: String(w.type), sets };
   }
   return { date: d, weight: weight && weight > 30 && weight < 300 ? weight : null, tennis: !!r['tennis'], foods, workout };
 }

@@ -1,8 +1,8 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { fromStr } from '../../core/dates';
-import { avgWeight, r0, suggestType, totals } from '../../core/day-math';
-import { DOW_PLAN, MACROS, PROTEIN_FLOOR, targetFor } from '../../core/plan';
+import { avgWeight, r0, suggestWorkout, totals, workoutDone } from '../../core/day-math';
+import { MACROS, PROTEIN_FLOOR, targetFor } from '../../core/plan';
+import { findSplit, findWorkout } from '../../core/splits';
 import { TrackerStore } from '../../core/tracker.store';
 import { Meter } from '../../shared/meter';
 
@@ -71,17 +71,17 @@ import { Meter } from '../../shared/meter';
     <section class="card">
       <h2>
         <span>Training</span>
-        @switch (plan()) {
-          @case ('tennis') {
-            <span class="pill clay">Tennis day</span>
+        <span class="pills">
+          @if (done()) {
+            <span class="pill">✓ {{ workoutName() }}</span>
           }
-          @case ('lift') {
-            <span class="pill">Workout {{ workoutType() }}</span>
+          @if (d().tennis) {
+            <span class="pill clay">✓ Tennis</span>
           }
-          @default {
-            <span class="pill rest">Rest day · walk</span>
+          @if (!done() && !d().tennis) {
+            <span class="pill rest">Next: {{ workoutName() }}</span>
           }
-        }
+        </span>
       </h2>
       <div class="row spread">
         <label class="toggle"
@@ -89,7 +89,7 @@ import { Meter } from '../../shared/meter';
           tennis</label
         >
         <a class="btn small ghost" routerLink="/train">{{
-          d().workout ? 'Open workout ' + d().workout!.type : 'Log a workout'
+          done() ? 'Open ' + workoutName() : 'Log ' + workoutName()
         }}</a>
       </div>
     </section>
@@ -114,10 +114,13 @@ export class Today {
       { name: 'Fat', value: tot.f, goal: f },
     ];
   });
-  protected readonly plan = computed(() => DOW_PLAN[fromStr(this.store.cur()).getDay()]);
-  protected readonly workoutType = computed(
-    () => this.d().workout?.type ?? suggestType(this.store.days(), this.store.cur()),
-  );
+  protected readonly done = computed(() => workoutDone(this.d()));
+  /** The day's logged workout, or the next one in the active split's rotation. */
+  protected readonly workoutName = computed(() => {
+    const w = this.d().workout;
+    if (w) return findWorkout(findSplit(w.split), w.type)?.name ?? 'workout';
+    return suggestWorkout(this.store.days(), this.store.cur(), this.store.activeSplit()).name;
+  });
   protected readonly avg = computed(() => avgWeight(this.store.days(), this.store.cur()));
   protected readonly avgClass = computed(() => {
     const a = this.avg();

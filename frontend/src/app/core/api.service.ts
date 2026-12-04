@@ -20,6 +20,19 @@ export class ApiService {
   put(day: Day): Observable<Day> {
     return this.http.put<Day>(this.url(`/api/days/${day.date}`), day);
   }
+
+  getPrefs(): Observable<Prefs> {
+    return this.http.get<Prefs>(this.url('/api/settings'));
+  }
+
+  putPrefs(prefs: Prefs): Observable<Prefs> {
+    return this.http.put<Prefs>(this.url('/api/settings'), prefs);
+  }
+}
+
+/** Synced app preferences; mirrors the backend's SettingsDto. */
+export interface Prefs {
+  activeSplit: string | null;
 }
 
 /** Adds the API token, but only to requests aimed at our own backend. */

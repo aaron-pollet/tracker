@@ -22,7 +22,7 @@ jobs:
       - uses: actions/setup-java@v6
         with:
           distribution: temurin
-          java-version: "21"
+          java-version: "25"
           cache: maven
       # Testcontainers uses the runner's Docker to start a real Postgres.
       - run: ./mvnw -B verify

@@ -1,6 +1,6 @@
 import { addDays } from './dates';
-import { Days, Food, SetEntry } from './day.model';
-import { WorkoutType } from './plan';
+import { Day, Days, Food, SetEntry } from './day.model';
+import { Slot, Split, WorkoutDef } from './splits';
 
 export interface Totals {
   kcal: number;
@@ -35,21 +35,29 @@ export function latestWeight(days: Days): { date: string; w: number } | null {
   return k ? { date: k, w: days[k].weight! } : null;
 }
 
-/** Alternate A/B based on the last workout logged before `s`. */
-export function suggestType(days: Days, s: string): WorkoutType {
-  const ks = Object.keys(days)
-    .filter((k) => k < s && days[k].workout)
-    .sort();
-  const k = ks.at(-1);
-  return k && days[k].workout!.type === 'A' ? 'B' : 'A';
+/**
+ * Next workout in the split's rotation, after the last completed workout of that split before `s`
+ * (A → B → A, or Upper → Upper/Lower → Arms/Upper → Lower → Upper).
+ */
+export function suggestWorkout(days: Days, s: string, split: Split): WorkoutDef {
+  const k = Object.keys(days)
+    .filter((k) => k < s && days[k].workout?.split === split.id && workoutDone(days[k]))
+    .sort()
+    .at(-1);
+  const i = k ? split.workouts.findIndex((w) => w.id === days[k].workout!.type) : -1;
+  return split.workouts[(i + 1) % split.workouts.length];
 }
 
 export const filled = (x: SetEntry | undefined) => !!x && (x.kg != null || x.reps != null);
 
-/** The most recent earlier session of this workout that has any sets logged for the exercise. */
-export function lastSets(days: Days, s: string, type: WorkoutType, exId: string) {
+/** There's no fixed schedule: a day is a workout day once at least one set is logged. */
+export const workoutDone = (d: Day | undefined) =>
+  !!d?.workout && Object.values(d.workout.sets).some((sets) => sets.some(filled));
+
+/** The most recent earlier day with any sets logged for this exercise, whatever workout or split it was in. */
+export function lastSets(days: Days, s: string, exId: string) {
   const ks = Object.keys(days)
-    .filter((k) => k < s && days[k].workout?.type === type)
+    .filter((k) => k < s && days[k].workout)
     .sort()
     .reverse();
   for (const k of ks) {
@@ -57,6 +65,22 @@ export function lastSets(days: Days, s: string, type: WorkoutType, exId: string)
     if (sets?.some(filled)) return { date: k, sets };
   }
   return null;
+}
+
+/**
+ * Which alternative of a slot to show: the one with sets logged on `s`, else the one used most recently
+ * before `s`, else the first.
+ */
+export function defaultOption(days: Days, s: string, slot: Slot): string {
+  const today = days[s]?.workout?.sets ?? {};
+  const logged = slot.options.find((o) => today[o.id]?.some(filled));
+  if (logged) return logged.id;
+  let best: { id: string; date: string } | null = null;
+  for (const o of slot.options) {
+    const last = lastSets(days, s, o.id);
+    if (last && (!best || last.date > best.date)) best = { id: o.id, date: last.date };
+  }
+  return best?.id ?? slot.options[0].id;
 }
 
 /** Up to 10 distinct foods, most recently logged first. */

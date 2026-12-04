@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { addDays, fmtShort, todayStr } from '../../core/dates';
-import { avgWeight, latestWeight, r0, totals } from '../../core/day-math';
+import { avgWeight, latestWeight, r0, totals, workoutDone } from '../../core/day-math';
 import { EXPECTED, GOAL_W, KCAL, PROTEIN_FLOOR, START, START_W, targetFor, weekIdx, WEEKS } from '../../core/plan';
 import { TrackerStore } from '../../core/tracker.store';
 import { WeightChart } from './weight-chart';
@@ -43,7 +43,7 @@ const mean = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.l
       <div class="tbl">
         <table>
           <thead>
-            <tr><th>Week</th><th>Plan kg</th><th>Avg kg</th><th>kcal</th><th>Protein</th></tr>
+            <tr><th>Week</th><th>Plan kg</th><th>Avg kg</th><th>kcal</th><th>Protein</th><th>Lift/Ten.</th></tr>
           </thead>
           <tbody>
             @for (r of rows(); track r.w) {
@@ -53,6 +53,7 @@ const mean = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.l
                 <td [class]="r.avgCls">{{ r.avg == null ? '–' : r.avg.toFixed(1) }}</td>
                 <td>{{ r.kcal == null ? '–' : r0(r.kcal) }}<span class="note"> /{{ r.target }}</span></td>
                 <td [class]="r.pCls">{{ r.p == null ? '–' : r0(r.p) + ' g' }}</td>
+                <td>{{ r.lifts }} / {{ r.tennis }}</td>
               </tr>
             }
           </tbody>
@@ -92,10 +93,13 @@ export class Progress {
     const rows = [];
     for (let w = lastWeek; w >= 0; w--) {
       const ws: number[] = [], kc: number[] = [], pr: number[] = [];
+      let lifts = 0, tennis = 0;
       for (let i = 0; i < 7; i++) {
         const d = days[addDays(START, w * 7 + i)];
         if (!d) continue;
         if (d.weight) ws.push(d.weight);
+        if (workoutDone(d)) lifts++;
+        if (d.tennis) tennis++;
         if (d.foods.length) {
           const tt = totals(d.foods);
           kc.push(tt.kcal);
@@ -113,6 +117,8 @@ export class Progress {
         target: KCAL[w],
         p,
         pCls: p == null ? '' : p >= PROTEIN_FLOOR ? 'good' : 'warn',
+        lifts,
+        tennis,
       });
     }
     return rows;

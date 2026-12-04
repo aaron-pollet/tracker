@@ -25,6 +25,9 @@ public class DayLog {
 
     private boolean tennis;
 
+    @Column(name = "workout_split")
+    private String workoutSplit;
+
     @Column(name = "workout_type")
     private String workoutType;
 
@@ -51,6 +54,8 @@ public class DayLog {
     public void setWeight(BigDecimal weight) { this.weight = weight; }
     public boolean isTennis() { return tennis; }
     public void setTennis(boolean tennis) { this.tennis = tennis; }
+    public String getWorkoutSplit() { return workoutSplit; }
+    public void setWorkoutSplit(String workoutSplit) { this.workoutSplit = workoutSplit; }
     public String getWorkoutType() { return workoutType; }
     public void setWorkoutType(String workoutType) { this.workoutType = workoutType; }
     public Instant getUpdatedAt() { return updatedAt; }

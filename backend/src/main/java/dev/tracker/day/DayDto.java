@@ -33,9 +33,13 @@ public record DayDto(
             @PositiveOrZero @DecimalMax("2000") BigDecimal f) {
     }
 
+    /** Split and workout ids are defined by the frontend; the API only checks their shape. */
+    public static final String ID = "[A-Za-z0-9-]{1,40}";
+
     public record Workout(
-            @NotNull @Pattern(regexp = "[AB]") String type,
-            @NotNull @Size(max = 30) Map<@Size(max = 40) String, @Size(max = 20) List<@Valid SetEntry>> sets) {
+            @NotNull @Pattern(regexp = ID) String split,
+            @NotNull @Pattern(regexp = ID) String type,
+            @NotNull @Size(max = 30) Map<@Pattern(regexp = ID) String, @Size(max = 20) List<@Valid SetEntry>> sets) {
     }
 
     public record SetEntry(

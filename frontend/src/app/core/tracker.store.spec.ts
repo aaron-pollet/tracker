@@ -32,6 +32,7 @@ afterEach(() => {
 describe('TrackerStore sync', () => {
   it('pulls server days and sends the bearer token', async () => {
     const { store, http } = setup();
+    (await expectReq(http, 'GET', `${API}/api/settings`)).flush({ activeSplit: null });
     const req = await expectReq(http, 'GET', `${API}/api/days`);
     expect(req.request.headers.get('Authorization')).toBe('Bearer secret');
     req.flush([{ ...emptyDay('2026-12-07'), weight: 104.2 }]);
@@ -49,6 +50,7 @@ describe('TrackerStore sync', () => {
     expect(put.request.body.weight).toBe(103.9);
     put.flush(local);
 
+    (await expectReq(http, 'GET', `${API}/api/settings`)).flush({ activeSplit: null });
     const get = await expectReq(http, 'GET', `${API}/api/days`);
     get.flush([local]);
     await vi.waitFor(() => expect(store.sync()).toBe('synced'));
@@ -60,6 +62,7 @@ describe('TrackerStore sync', () => {
     const onlyHere = { ...emptyDay('2026-12-09'), tennis: true };
     const { store, http } = setup({ '2026-12-09': onlyHere });
 
+    (await expectReq(http, 'GET', `${API}/api/settings`)).flush({ activeSplit: null });
     (await expectReq(http, 'GET', `${API}/api/days`)).flush([]);
     // the server didn't have this day, so it is pushed
     const put = await expectReq(http, 'PUT', `${API}/api/days/2026-12-09`);
@@ -72,12 +75,30 @@ describe('TrackerStore sync', () => {
 
   it('reports a rejected token', async () => {
     const { store, http } = setup();
-    (await expectReq(http, 'GET', `${API}/api/days`)).flush(null, { status: 401, statusText: 'Unauthorized' });
+    (await expectReq(http, 'GET', `${API}/api/settings`)).flush(null, { status: 401, statusText: 'Unauthorized' });
     await vi.waitFor(() => expect(store.sync()).toBe('unauthorized'));
+  });
+
+  it('takes the active split from the server and pushes local changes to it', async () => {
+    const { store, http } = setup();
+    (await expectReq(http, 'GET', `${API}/api/settings`)).flush({ activeSplit: 'apollonian' });
+    (await expectReq(http, 'GET', `${API}/api/days`)).flush([]);
+    await vi.waitFor(() => expect(store.sync()).toBe('synced'));
+    expect(store.activeSplit().name).toBe('Apollonian');
+
+    store.setActiveSplit('fullbody');
+    const put = await expectReq(http, 'PUT', `${API}/api/settings`);
+    expect(put.request.body).toEqual({ activeSplit: 'fullbody' });
+    put.flush({ activeSplit: 'fullbody' });
+    await vi.waitFor(() => expect(JSON.parse(localStorage.getItem('tracker-prefs-v1')!).dirty).toBe(false));
+
+    store.setActiveSplit('nonsense');
+    expect(store.activeSplitId()).toBe('fullbody');
   });
 
   it('imports a backup file and queues the days', async () => {
     const { store, http } = setup();
+    (await expectReq(http, 'GET', `${API}/api/settings`)).flush({ activeSplit: null });
     (await expectReq(http, 'GET', `${API}/api/days`)).flush([]);
     await vi.waitFor(() => expect(store.sync()).toBe('synced'));
 

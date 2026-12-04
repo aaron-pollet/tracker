@@ -3,9 +3,12 @@ CREATE TABLE day_log (
     day_date     DATE PRIMARY KEY,
     weight       NUMERIC(5, 1),
     tennis       BOOLEAN      NOT NULL DEFAULT FALSE,
-    workout_type VARCHAR(1),
-    updated_at   TIMESTAMPTZ  NOT NULL DEFAULT now(),
-    CONSTRAINT day_log_workout_type_chk CHECK (workout_type IN ('A', 'B'))
+    -- The split (e.g. 'fullbody', 'apollonian') and the workout within it (e.g. 'A', 'upper').
+    -- Split definitions live in the frontend (core/splits.ts); the database stores their ids.
+    workout_split VARCHAR(40),
+    workout_type  VARCHAR(40),
+    updated_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
+    CONSTRAINT day_log_workout_chk CHECK ((workout_split IS NULL) = (workout_type IS NULL))
 );
 
 CREATE TABLE food_entry (
@@ -29,3 +32,10 @@ CREATE TABLE workout_set (
     reps        INT
 );
 CREATE INDEX workout_set_day_idx ON workout_set (day_date);
+
+-- Synced app preferences, e.g. name 'active_split'.
+CREATE TABLE app_setting (
+    name       VARCHAR(40)  PRIMARY KEY,
+    value      VARCHAR(200) NOT NULL,
+    updated_at TIMESTAMPTZ  NOT NULL DEFAULT now()
+);
