@@ -24,7 +24,7 @@ A personal log for a 29-week cut: calories and macros, morning weight, workouts 
 
 ## Workout splits
 
-Splits are defined in code in `frontend/src/app/core/splits.ts`. Two exist now: **Full body** (A/B) and **Apollonian** (Upper → Upper/Lower → Arms/Upper → Lower). Pick the active one under Settings; the choice is synced through `GET/PUT /api/settings`.
+Splits are defined in code in `frontend/src/app/core/splits.ts`. Three exist now: **Full body** (A/B), **Apollonian** (Upper → Upper/Lower → Arms/Upper → Lower) and **Superhero Aesthetics** (Shoulders & Back → Lower Body → Chest & Arms, meant for Tue/Thu/Sat). Pick the active one under Settings; the choice is synced through `GET/PUT /api/settings`.
 
 - A workout is made of blocks (one program line each), and each block is made of slots. A slot with alternatives ("Bench press OR Dips") gets a picker; Δ/Θ/Ω are slots with a preset list of lats/shoulder/ab exercises.
 - Sets are stored per exercise id, so "Last time" history follows an exercise across workouts and splits (e.g. `squat`, `legpress`, `rdl` are shared). Reuse an id only for the same exercise.

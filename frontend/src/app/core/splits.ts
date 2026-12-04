@@ -218,6 +218,94 @@ export const SPLITS: Split[] = [
       },
     ],
   },
+  {
+    id: 'superhero',
+    name: 'Superhero Aesthetics',
+    description:
+      'Three days a week: Tue shoulders & back, Thu lower body, Sat chest & arms. Each line is a superset.',
+    workouts: [
+      {
+        id: 'shoulders-back',
+        name: 'Shoulders & Back (Tue)',
+        blocks: [
+          [
+            one('wpullup', 'Weighted pull-ups', 3, '5–8'),
+            pick(
+              's-extra',
+              'Abs / calves / neck',
+              ex('cablecrunch', 'Cable crunches', 3, '12–15'),
+              ex('calfraise', 'Standing calf raises', 3, '12–15'),
+              ex('neckcurl', 'Neck curls', 3, '15–20'),
+            ),
+          ],
+          [
+            pick(
+              's-ohp',
+              'Overhead press',
+              ex('ohp', 'Seated DB shoulder press', 3, '6–8'),
+              ex('bbohp', 'Standing BB overhead press', 3, '6–8'),
+            ),
+            one('dbrow', 'DB rows', 3, '8–12'),
+          ],
+          [
+            pick(
+              's-fly',
+              'Flies',
+              ex('dbfly', 'DB flies', 3, '10–15'),
+              ex('inclinefly', 'Incline DB flies', 3, '10–15'),
+            ),
+            one('lateral', 'Cable lateral raises', 3, '12–15'),
+          ],
+        ],
+      },
+      {
+        id: 'lower-body',
+        name: 'Lower Body (Thu)',
+        blocks: [
+          [
+            one('bss', 'Bulgarian split squats', 3, '8–10'),
+            one('neckcurl', 'Neck curls', 3, '15–20'),
+          ],
+          [one('rdl', 'Romanian deadlift', 3, '6–8'), one('legext', 'Leg extensions', 3, '10–15')],
+          [
+            one('calfraise', 'Standing calf raises', 3, '12–15'),
+            pick(
+              'l-abs',
+              'Abs',
+              ex('hlr', 'Hanging leg raises', 3, '10–15'),
+              ex('abwheel', 'Ab-wheel rollouts', 3, '10–15'),
+            ),
+          ],
+        ],
+      },
+      {
+        id: 'chest-arms',
+        name: 'Chest & Arms (Sat)',
+        blocks: [
+          [
+            pick(
+              'c-incline',
+              'Incline press',
+              ex('bbincline', 'Incline barbell press', 3, '6–8'),
+              ex('incline', 'Incline dumbbell press', 3, '6–8'),
+            ),
+            pick(
+              'c-extra',
+              'Abs / neck',
+              ex('cablecrunch', 'Cable crunches', 3, '12–15'),
+              ex('neckcurl', 'Neck curls', 3, '15–20'),
+            ),
+          ],
+          [one('bench', 'Bench press', 3, '6–8'), one('machinerow', 'Machine row', 3, '8–12')],
+          [
+            one('inclinecurl', 'DB incline curls', 3, '8–12'),
+            one('tripushdown', 'Triceps push-downs', 3, '10–15'),
+            one('sacablerow', 'One-arm cable rows', 3, '10–12'),
+          ],
+        ],
+      },
+    ],
+  },
 ];
 
 export const DEFAULT_SPLIT = 'fullbody';
