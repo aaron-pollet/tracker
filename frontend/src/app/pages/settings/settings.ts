@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { todayStr } from '../../core/dates';
+import { AuthService } from '../../core/auth.service';
 import { SettingsService } from '../../core/settings.service';
 import { Split, SPLITS } from '../../core/splits';
 import { TrackerStore } from '../../core/tracker.store';
@@ -31,40 +32,54 @@ import { TrackerStore } from '../../core/tracker.store';
         }
       </ul>
       <p class="note mt10">
-        Days you've already logged keep the split they were logged with. Exercise history ("Last time") carries over
-        between splits for exercises they share.
+        Days you've already logged keep the split they were logged with. Exercise history ("Last
+        time") carries over between splits for exercises they share.
+      </p>
+    </section>
+
+    <section class="card">
+      <h2><span>Account</span></h2>
+      <p class="note mt0">
+        Signed in as <b>{{ auth.login() }}</b>. Last synced:
+        {{ store.lastSynced() ? store.lastSynced()!.toLocaleString('en-GB') : 'never' }}.
+      </p>
+      <button class="btn ghost" type="button" (click)="signOut()">Sign out</button>
+      <p class="note mt10">
+        Signing out removes your log from this device. It stays on your server.
       </p>
     </section>
 
     <section class="card">
       <h2><span>Server</span></h2>
-      <form class="stack" autocomplete="off" (submit)="save($event, url.value, token.value)">
+      <form class="stack" autocomplete="off" (submit)="save($event, url.value)">
         <label class="f" for="apiUrl"
           >API URL
-          <input #url class="in" id="apiUrl" type="url" inputmode="url" placeholder="https://tracker-api.onrender.com" [value]="settings.apiUrl()"
-        /></label>
-        <label class="f" for="apiToken"
-          >API token
-          <input #token class="in" id="apiToken" type="password" autocomplete="off" placeholder="Paste the token from Render" [value]="settings.token()"
+          <input
+            #url
+            class="in"
+            id="apiUrl"
+            type="url"
+            inputmode="url"
+            placeholder="https://tracker-api.onrender.com"
+            [value]="settings.apiUrl()"
         /></label>
         <button class="btn" type="submit">Save and sync</button>
       </form>
-      <p class="note mt10">
-        The token is stored only on this device. Last synced:
-        {{ store.lastSynced() ? store.lastSynced()!.toLocaleString('en-GB') : 'never' }}.
-      </p>
     </section>
 
     <section class="card">
       <h2><span>Backup</span></h2>
       <p class="note mt0">
-        Download all your entries as a JSON file, or restore from one. Imported days replace the same days on this
-        phone and are synced to the server.
+        Download all your entries as a JSON file, or restore from one. Imported days replace the
+        same days on this phone and are synced to the server.
       </p>
       <div class="row">
         <button class="btn ghost" type="button" (click)="exportData()">Export JSON</button>
         <label class="btn ghost filebtn"
-          >Import JSON<input type="file" accept="application/json,.json" (change)="importData($any($event.target))"
+          >Import JSON<input
+            type="file"
+            accept="application/json,.json"
+            (change)="importData($any($event.target))"
         /></label>
       </div>
       @if (message(); as m) {
@@ -74,16 +89,31 @@ import { TrackerStore } from '../../core/tracker.store';
   `,
 })
 export class Settings {
+  protected readonly auth = inject(AuthService);
   protected readonly settings = inject(SettingsService);
   protected readonly store = inject(TrackerStore);
   protected readonly splits = SPLITS;
   protected readonly workoutNames = (s: Split) => s.workouts.map((w) => w.name).join(' → ');
   protected readonly message = signal<{ text: string; error?: boolean } | null>(null);
 
-  save(e: Event, url: string, token: string) {
+  save(e: Event, url: string) {
     e.preventDefault();
-    this.settings.save(url, token);
+    this.settings.saveApiUrl(url);
     this.store.syncAll();
+  }
+
+  async signOut() {
+    await this.store.syncAll(); // last chance to push unsynced days
+    const n = this.store.pending();
+    if (
+      n &&
+      !confirm(
+        `${n} day${n === 1 ? ' has' : 's have'} not reached the server yet and will be lost. Sign out anyway?`,
+      )
+    ) {
+      return;
+    }
+    this.auth.signOut();
   }
 
   exportData() {
@@ -102,7 +132,9 @@ export class Settings {
     if (!file) return;
     try {
       const n = this.store.importDays(JSON.parse(await file.text()));
-      this.message.set(n ? { text: `Imported ${n} days.` } : { text: 'No days found in that file.', error: true });
+      this.message.set(
+        n ? { text: `Imported ${n} days.` } : { text: 'No days found in that file.', error: true },
+      );
     } catch {
       this.message.set({ text: "That file isn't valid JSON.", error: true });
     }

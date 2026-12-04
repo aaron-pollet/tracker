@@ -4,10 +4,12 @@ import { firstValueFrom, Observable, timeout } from 'rxjs';
 import { addDays, todayStr } from './dates';
 import { Day, Days, emptyDay, hasData, normalizeDay } from './day.model';
 import { ApiService } from './api.service';
+import { AuthService } from './auth.service';
 import { DEFAULT_SPLIT, findSplit, isSplitId } from './splits';
 import { SettingsService } from './settings.service';
 
-export type SyncState = 'local' | 'syncing' | 'waking' | 'synced' | 'offline' | 'unauthorized' | 'error';
+export type SyncState =
+  'local' | 'syncing' | 'waking' | 'synced' | 'offline' | 'unauthorized' | 'error';
 
 const DAYS_KEY = 'tracker-days-v1';
 const DIRTY_KEY = 'tracker-dirty-v1';
@@ -51,6 +53,7 @@ function loadDays(): Days {
 export class TrackerStore {
   private readonly api = inject(ApiService);
   private readonly settings = inject(SettingsService);
+  private readonly auth = inject(AuthService);
 
   readonly days = signal<Days>(loadDays());
   readonly cur = signal(todayStr());
@@ -67,7 +70,9 @@ export class TrackerStore {
 
   /** Active workout split. Synced like a day: changed locally first, pushed when the server is reachable. */
   private readonly prefs = read<{ activeSplit?: string; dirty?: boolean }>(PREFS_KEY, {});
-  readonly activeSplitId = signal(isSplitId(this.prefs.activeSplit) ? this.prefs.activeSplit : DEFAULT_SPLIT);
+  readonly activeSplitId = signal(
+    isSplitId(this.prefs.activeSplit) ? this.prefs.activeSplit : DEFAULT_SPLIT,
+  );
   readonly activeSplit = computed(() => findSplit(this.activeSplitId()));
   private prefsDirty = !!this.prefs.dirty;
 
@@ -112,7 +117,11 @@ export class TrackerStore {
 
   /** Merges imported days over local ones and syncs them. Returns how many were imported. */
   importDays(raw: unknown): number {
-    const src = Array.isArray(raw) ? raw : raw && typeof raw === 'object' ? Object.values((raw as any).days ?? raw) : [];
+    const src = Array.isArray(raw)
+      ? raw
+      : raw && typeof raw === 'object'
+        ? Object.values((raw as any).days ?? raw)
+        : [];
     const incoming = src.map((v) => normalizeDay(v)).filter((d): d is Day => !!d);
     if (!incoming.length) return 0;
     const split = (raw as any)?.activeSplit;
@@ -228,7 +237,10 @@ export class TrackerStore {
 
   private async doSync() {
     this.sync.set('syncing');
-    const pushed = await Promise.all([...Object.keys(this.dirty).map((s) => this.flush(s)), this.pushPrefs()]);
+    const pushed = await Promise.all([
+      ...Object.keys(this.dirty).map((s) => this.flush(s)),
+      this.pushPrefs(),
+    ]);
     if (pushed.includes(false)) return;
     let server: Day[];
     try {
@@ -280,6 +292,7 @@ export class TrackerStore {
   private failed(e: unknown) {
     const status = e instanceof HttpErrorResponse ? e.status : 0;
     this.sync.set(status === 401 ? 'unauthorized' : status === 0 ? 'offline' : 'error');
+    if (status === 401) this.auth.expire(); // back to the sign-in screen; unsynced days stay queued
     if (status !== 401 && !this.retryTimer) {
       this.retryTimer = setTimeout(() => {
         this.retryTimer = null;

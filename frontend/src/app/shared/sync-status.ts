@@ -9,7 +9,7 @@ import { TrackerStore } from '../core/tracker.store';
   template: `
     <p class="status" [class.err]="isError()" role="status">
       {{ text() }}
-      @if (isError() || store.sync() === 'local') {
+      @if (store.sync() === 'error' || store.sync() === 'local') {
         <a routerLink="/settings">Settings</a>
       }
     </p>
@@ -18,7 +18,9 @@ import { TrackerStore } from '../core/tracker.store';
 export class SyncStatus {
   protected readonly store = inject(TrackerStore);
 
-  protected readonly isError = computed(() => ['unauthorized', 'error'].includes(this.store.sync()));
+  protected readonly isError = computed(() =>
+    ['unauthorized', 'error'].includes(this.store.sync()),
+  );
 
   protected readonly text = computed(() => {
     const n = this.store.pending();
@@ -35,7 +37,7 @@ export class SyncStatus {
       case 'offline':
         return 'Offline: saved on this phone, will sync when the server is reachable.' + unsynced;
       case 'unauthorized':
-        return 'The server rejected your token. Check';
+        return 'Your session expired. Sign in again.';
       case 'error':
         return "Couldn't sync: saved on this phone, retrying shortly." + unsynced;
     }

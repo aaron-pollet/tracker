@@ -1,0 +1,14 @@
+# Run the backend locally against your Neon database:
+#   ./mvnw spring-boot:run -Dspring-boot.run.profiles=neon
+# Connection strings come from tracker/.env.local, written by `neon link` / `neon env pull`
+# (gitignored; never commit it). DATABASE_URL_UNPOOLED is turned into spring.datasource.*
+# by DatabaseUrlEnvironmentPostProcessor.
+spring:
+  config:
+    import:
+      - optional:file:../.env.local[.properties]
+      - optional:file:../.env[.properties]
+
+tracker:
+  api-token: dev-token
+  cors-origins: http://localhost:4200

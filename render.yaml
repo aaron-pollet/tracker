@@ -14,13 +14,16 @@ services:
       paths:
         - backend/**
     envVars:
-      - key: SPRING_DATASOURCE_URL
+      # Neon's direct connection string (postgresql://...), i.e. DATABASE_URL_UNPOOLED from `neon env pull`.
+      - key: DATABASE_URL_UNPOOLED
         sync: false
-      - key: SPRING_DATASOURCE_USERNAME
+      # Your sign-in: email, and a bcrypt hash of your password (htpasswd -nBC 12 "" | tr -d ':\n').
+      - key: TRACKER_LOGIN_EMAIL
         sync: false
-      - key: SPRING_DATASOURCE_PASSWORD
+      - key: TRACKER_PASSWORD_HASH
         sync: false
-      - key: TRACKER_API_TOKEN
-        sync: false
+      # Signs session tokens. Render generates a random value; regenerate it to sign out every device.
+      - key: TRACKER_SESSION_SECRET
+        generateValue: true
       - key: TRACKER_CORS_ORIGINS
         sync: false

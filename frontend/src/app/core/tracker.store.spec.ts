@@ -2,14 +2,18 @@ import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { authInterceptor } from './api.service';
+import { AuthService } from './auth.service';
 import { emptyDay } from './day.model';
 import { TrackerStore } from './tracker.store';
 
 const API = 'https://api.test';
+/** v1.<base64url("me:<far future>")>.<sig>: the client only reads the login and expiry. */
+const SESSION = 'v1.' + btoa('me:9999999999').replace(/=+$/, '') + '.sig';
 
 function setup(local: Record<string, unknown> = {}, dirty: Record<string, number> = {}) {
   localStorage.clear();
-  localStorage.setItem('tracker-settings-v1', JSON.stringify({ apiUrl: API, token: 'secret' }));
+  localStorage.setItem('tracker-settings-v1', JSON.stringify({ apiUrl: API }));
+  localStorage.setItem('tracker-auth-v1', JSON.stringify({ token: SESSION }));
   localStorage.setItem('tracker-days-v1', JSON.stringify(local));
   localStorage.setItem('tracker-dirty-v1', JSON.stringify(dirty));
   TestBed.configureTestingModule({
@@ -34,7 +38,7 @@ describe('TrackerStore sync', () => {
     const { store, http } = setup();
     (await expectReq(http, 'GET', `${API}/api/settings`)).flush({ activeSplit: null });
     const req = await expectReq(http, 'GET', `${API}/api/days`);
-    expect(req.request.headers.get('Authorization')).toBe('Bearer secret');
+    expect(req.request.headers.get('Authorization')).toBe(`Bearer ${SESSION}`);
     req.flush([{ ...emptyDay('2026-12-07'), weight: 104.2 }]);
 
     await vi.waitFor(() => expect(store.sync()).toBe('synced'));
@@ -73,10 +77,18 @@ describe('TrackerStore sync', () => {
     expect(store.days()['2026-12-09'].tennis).toBe(true);
   });
 
-  it('reports a rejected token', async () => {
-    const { store, http } = setup();
-    (await expectReq(http, 'GET', `${API}/api/settings`)).flush(null, { status: 401, statusText: 'Unauthorized' });
+  it('signs out when the server rejects the session, keeping unsynced days', async () => {
+    const { store, http } = setup({}, { '2026-12-09': 1 });
+    (await expectReq(http, 'PUT', `${API}/api/days/2026-12-09`)).flush(null, {
+      status: 401,
+      statusText: 'Unauthorized',
+    });
     await vi.waitFor(() => expect(store.sync()).toBe('unauthorized'));
+    const auth = TestBed.inject(AuthService);
+    expect(auth.signedIn()).toBe(false);
+    expect(auth.error()).toBe('expired');
+    expect(localStorage.getItem('tracker-auth-v1')).toBeNull();
+    expect(JSON.parse(localStorage.getItem('tracker-dirty-v1')!)).toEqual({ '2026-12-09': 1 });
   });
 
   it('takes the active split from the server and pushes local changes to it', async () => {
@@ -90,7 +102,9 @@ describe('TrackerStore sync', () => {
     const put = await expectReq(http, 'PUT', `${API}/api/settings`);
     expect(put.request.body).toEqual({ activeSplit: 'fullbody' });
     put.flush({ activeSplit: 'fullbody' });
-    await vi.waitFor(() => expect(JSON.parse(localStorage.getItem('tracker-prefs-v1')!).dirty).toBe(false));
+    await vi.waitFor(() =>
+      expect(JSON.parse(localStorage.getItem('tracker-prefs-v1')!).dirty).toBe(false),
+    );
 
     store.setActiveSplit('nonsense');
     expect(store.activeSplitId()).toBe('fullbody');
@@ -102,7 +116,9 @@ describe('TrackerStore sync', () => {
     (await expectReq(http, 'GET', `${API}/api/days`)).flush([]);
     await vi.waitFor(() => expect(store.sync()).toBe('synced'));
 
-    const n = store.importDays({ days: { '2026-12-10': { date: '2026-12-10', weight: 103 }, junk: { date: 'x' } } });
+    const n = store.importDays({
+      days: { '2026-12-10': { date: '2026-12-10', weight: 103 }, junk: { date: 'x' } },
+    });
     expect(n).toBe(1);
     expect(store.pending()).toBe(1);
     (await expectReq(http, 'PUT', `${API}/api/days/2026-12-10`)).flush({});

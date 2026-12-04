@@ -6,14 +6,20 @@ A personal log for a 29-week cut: calories and macros, morning weight, workouts 
 |---|---|---|
 | `frontend/` | Angular 22 (standalone, signals, zoneless), `@angular/service-worker` | GitHub Pages |
 | `backend/` | Spring Boot 4, Java 25 (LTS), JPA + Flyway | Render (Docker, free web service) |
-| database | PostgreSQL 17 | Neon (free plan) |
+| database | PostgreSQL 18 | Neon (free plan, project `hidden-resonance-74622026`, Frankfurt) |
 
 ## How it works
 
 - **Offline-first.** Every edit is written to `localStorage` immediately and the day is marked dirty. Dirty days are `PUT` to the API (debounced) and stay queued across restarts until the server confirms them. See `frontend/src/app/core/tracker.store.ts`.
 - **Sync.** Runs on start, whenever the app comes back to the foreground, and when the network returns. It pushes pending days first, then pulls all days; server data replaces local data only for days with no unsynced edits.
 - **API.** `GET /api/days?from&to`, `GET|PUT|DELETE /api/days/{yyyy-mm-dd}`. `PUT` replaces the whole day, so retries are harmless. Tables: `day_log`, `food_entry`, `workout_set` (`backend/src/main/resources/db/migration`).
-- **Auth.** Single user. Every `/api` request needs `Authorization: Bearer <TRACKER_API_TOKEN>` (`ApiTokenFilter`). With no token configured, all API requests are rejected. CORS runs first, so preflights and 401s behave in the browser.
+- **Auth: email + password, one user.** Until you sign in, the app shows only a sign-in screen; your log isn't even loaded.
+  - There is no sign-up and no users table. Your account is two Render env vars: `TRACKER_LOGIN_EMAIL` and `TRACKER_PASSWORD_HASH` (a bcrypt hash; the password itself is stored nowhere).
+  - `POST /auth/login {email, password}` returns a session token (`LoginController`). Sessions last 30 days and are HMAC-signed with `TRACKER_SESSION_SECRET`; nothing is stored server-side. Every `/api` request sends `Authorization: Bearer <session>` (`ApiTokenFilter`).
+  - After 10 wrong attempts within 15 minutes, sign-in pauses until the window passes.
+  - When a session is rejected, the app goes back to the sign-in screen and keeps unsynced days for after you sign in again.
+  - **Sign out** (Settings) removes your log from that device; it stays on the server. **Sign out everywhere:** regenerate `TRACKER_SESSION_SECRET` in Render.
+  - CORS runs before the auth check, so preflights and 401s behave in the browser. With nothing configured, all API requests are rejected.
 - **Free-tier friendly.** Render sleeps after 15 min idle; the app shows "Waking the server…" and keeps working locally. Hikari keeps `minimum-idle: 0` so Neon can scale to zero. Don't add a keep-alive pinger: it would burn Neon's compute allowance.
 
 ## Workout splits
@@ -35,7 +41,16 @@ cd backend && ./mvnw spring-boot:run -Dspring-boot.run.profiles=local   # API on
 cd frontend && yarn install && yarn start                    # http://localhost:4200
 ```
 
-On localhost the app talks to `http://localhost:8080` with the `dev-token` automatically.
+On localhost the app talks to `http://localhost:8080` and skips sign-in by using the `local` profile's static `dev-token`. To try the real sign-in locally, set `TRACKER_LOGIN_EMAIL`, `TRACKER_PASSWORD_HASH` and `TRACKER_SESSION_SECRET` before starting the backend, then sign out in the app's Settings and reload.
+
+To run the backend against your Neon database instead of Docker:
+
+```bash
+neon env pull                     # (re)writes tracker/.env.local: DATABASE_URL, DATABASE_URL_UNPOOLED, …  (gitignored)
+cd backend && ./mvnw spring-boot:run -Dspring-boot.run.profiles=neon
+```
+
+The `neon` profile imports `../.env.local`; `DatabaseUrlEnvironmentPostProcessor` turns Neon's `postgresql://` URL into `spring.datasource.*` (preferring the unpooled URL, because Flyway's advisory lock needs a session).
 
 Tests:
 
@@ -47,20 +62,26 @@ cd frontend && yarn ng test --watch=false
 ## Deploying
 
 1. **GitHub:** push to `main`. `frontend-pages.yml` tests, builds and deploys to `https://<user>.github.io/tracker/`. Pages source must be "GitHub Actions" (Settings → Pages). `backend-ci.yml` runs the backend tests.
-2. **Neon:** create a free project (region close to Render, e.g. AWS Frankfurt). From the connection details build:
-   `jdbc:postgresql://<host>/<database>?sslmode=require` plus the username and password.
-3. **Render:** New → Blueprint → pick this repo (it reads `render.yaml`). Fill in the env vars:
-   - `SPRING_DATASOURCE_URL`, `SPRING_DATASOURCE_USERNAME`, `SPRING_DATASOURCE_PASSWORD` from Neon
-   - `TRACKER_API_TOKEN`: generate with `openssl rand -hex 32` and keep it in your password manager
+2. **Neon:** already linked (`.neon`, gitignored). The direct connection string is `DATABASE_URL_UNPOOLED` in `.env.local`, or Neon console → Connect with pooling off.
+3. **Password hash:** run this in a terminal. It asks for your password twice (so it never lands in shell history) and prints a hash starting with `$2y$12$`:
+   ```bash
+   htpasswd -nBC 12 "" | tr -d ':\n'; echo
+   ```
+   Keep the password itself in your password manager. To change it later, make a new hash and replace the env var.
+4. **Render:** New → Blueprint → pick this repo (it reads `render.yaml`). Fill in the env vars:
+   - `DATABASE_URL_UNPOOLED`: Neon's direct connection string
+   - `TRACKER_LOGIN_EMAIL`: the email you'll sign in with
+   - `TRACKER_PASSWORD_HASH`: the hash from step 3
    - `TRACKER_CORS_ORIGINS`: `https://<user>.github.io`
-4. Put the Render URL into `PROD_API_URL` in `frontend/src/app/core/settings.service.ts` (or enter it in the app's Settings) and push.
-5. **Phone:** open `https://<user>.github.io/tracker/`, open Settings (gear icon) and paste the token, then:
+   - `TRACKER_SESSION_SECRET` is generated by Render. Don't set `TRACKER_API_TOKEN` in production.
+5. Put the Render URL into `PROD_API_URL` in `frontend/src/app/core/settings.service.ts` (or enter it on the app's sign-in screen) and push.
+6. **Phone:** open `https://<user>.github.io/tracker/`, sign in with your email and password, then:
    - iPhone: Safari → Share → **Add to Home Screen**
    - Android: Chrome → ⋮ → **Install app**
 
 ## Secrets
 
-None are in this repo. The API token and database credentials live only in Render's environment variables. The token is also stored on your phone (in the app's local storage), entered via Settings. `docker-compose.yml` and `application-local.yml` contain throwaway local-only credentials.
+None are in this repo. The password hash, session secret and database connection string live only in Render's environment variables and, locally, in the gitignored `.env.local` written by the Neon CLI. Your 30-day session token is stored on your phone (in the app's local storage) after you sign in. `docker-compose.yml` and `application-local.yml` contain throwaway local-only credentials.
 
 ## Backup
 

@@ -35,7 +35,7 @@ export interface Prefs {
   activeSplit: string | null;
 }
 
-/** Adds the API token, but only to requests aimed at our own backend. */
+/** Adds the session token, but only to requests aimed at our own backend. */
 export const authInterceptor: HttpInterceptorFn = (req, next) => {
   const settings = inject(SettingsService);
   const base = settings.apiUrl();
