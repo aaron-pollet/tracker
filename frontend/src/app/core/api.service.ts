@@ -28,11 +28,25 @@ export class ApiService {
   putPrefs(prefs: Prefs): Observable<Prefs> {
     return this.http.put<Prefs>(this.url('/api/settings'), prefs);
   }
+
+  getNotes(): Observable<Notes> {
+    return this.http.get<Notes>(this.url('/api/notes'));
+  }
+
+  /** Replaces all notes on the server. */
+  putNotes(notes: Notes): Observable<Notes> {
+    return this.http.put<Notes>(this.url('/api/notes'), notes);
+  }
 }
 
 /** Synced app preferences; mirrors the backend's SettingsDto. */
 export interface Prefs {
   activeSplit: string | null;
+}
+
+/** Standing notes on exercises, keyed "split/workout/slot"; mirrors the backend's NotesDto. */
+export interface Notes {
+  notes: Record<string, string>;
 }
 
 /** Adds the session token, but only to requests aimed at our own backend. */

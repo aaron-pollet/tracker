@@ -37,6 +37,7 @@ describe('TrackerStore sync', () => {
   it('pulls server days and sends the bearer token', async () => {
     const { store, http } = setup();
     (await expectReq(http, 'GET', `${API}/api/settings`)).flush({ activeSplit: null });
+    (await expectReq(http, 'GET', `${API}/api/notes`)).flush({ notes: {} });
     const req = await expectReq(http, 'GET', `${API}/api/days`);
     expect(req.request.headers.get('Authorization')).toBe(`Bearer ${SESSION}`);
     req.flush([{ ...emptyDay('2026-12-07'), weight: 104.2 }]);
@@ -55,6 +56,8 @@ describe('TrackerStore sync', () => {
     put.flush(local);
 
     (await expectReq(http, 'GET', `${API}/api/settings`)).flush({ activeSplit: null });
+
+    (await expectReq(http, 'GET', `${API}/api/notes`)).flush({ notes: {} });
     const get = await expectReq(http, 'GET', `${API}/api/days`);
     get.flush([local]);
     await vi.waitFor(() => expect(store.sync()).toBe('synced'));
@@ -67,6 +70,8 @@ describe('TrackerStore sync', () => {
     const { store, http } = setup({ '2026-12-09': onlyHere });
 
     (await expectReq(http, 'GET', `${API}/api/settings`)).flush({ activeSplit: null });
+
+    (await expectReq(http, 'GET', `${API}/api/notes`)).flush({ notes: {} });
     (await expectReq(http, 'GET', `${API}/api/days`)).flush([]);
     // the server didn't have this day, so it is pushed
     const put = await expectReq(http, 'PUT', `${API}/api/days/2026-12-09`);
@@ -94,6 +99,7 @@ describe('TrackerStore sync', () => {
   it('takes the active split from the server and pushes local changes to it', async () => {
     const { store, http } = setup();
     (await expectReq(http, 'GET', `${API}/api/settings`)).flush({ activeSplit: 'apollonian' });
+    (await expectReq(http, 'GET', `${API}/api/notes`)).flush({ notes: {} });
     (await expectReq(http, 'GET', `${API}/api/days`)).flush([]);
     await vi.waitFor(() => expect(store.sync()).toBe('synced'));
     expect(store.activeSplit().name).toBe('Apollonian');
@@ -113,6 +119,7 @@ describe('TrackerStore sync', () => {
   it('imports a backup file and queues the days', async () => {
     const { store, http } = setup();
     (await expectReq(http, 'GET', `${API}/api/settings`)).flush({ activeSplit: null });
+    (await expectReq(http, 'GET', `${API}/api/notes`)).flush({ notes: {} });
     (await expectReq(http, 'GET', `${API}/api/days`)).flush([]);
     await vi.waitFor(() => expect(store.sync()).toBe('synced'));
 
@@ -123,5 +130,37 @@ describe('TrackerStore sync', () => {
     expect(store.pending()).toBe(1);
     (await expectReq(http, 'PUT', `${API}/api/days/2026-12-10`)).flush({});
     await vi.waitFor(() => expect(store.pending()).toBe(0));
+  });
+
+  it('keeps exercise notes on the device and syncs them to the server', async () => {
+    const { store, http } = setup();
+    (await expectReq(http, 'GET', `${API}/api/settings`)).flush({ activeSplit: null });
+    (await expectReq(http, 'GET', `${API}/api/notes`)).flush({
+      notes: { 'gzclp/d1/squat': 'Use the safety bars' },
+    });
+    (await expectReq(http, 'GET', `${API}/api/days`)).flush([]);
+    await vi.waitFor(() => expect(store.sync()).toBe('synced'));
+    expect(store.notes()).toEqual({ 'gzclp/d1/squat': 'Use the safety bars' });
+
+    store.setNote('warrior-1/C/wchinup', '  No dip belt: doing lat pulldown  ');
+    expect(JSON.parse(localStorage.getItem('tracker-notes-v1')!).dirty).toBe(true);
+    const put = await expectReq(http, 'PUT', `${API}/api/notes`);
+    expect(put.request.body).toEqual({
+      notes: {
+        'gzclp/d1/squat': 'Use the safety bars',
+        'warrior-1/C/wchinup': 'No dip belt: doing lat pulldown',
+      },
+    });
+    put.flush({ notes: put.request.body.notes });
+    await vi.waitFor(() =>
+      expect(JSON.parse(localStorage.getItem('tracker-notes-v1')!).dirty).toBe(false),
+    );
+
+    store.setNote('gzclp/d1/squat', ''); // clearing removes it
+    const put2 = await expectReq(http, 'PUT', `${API}/api/notes`);
+    expect(put2.request.body).toEqual({
+      notes: { 'warrior-1/C/wchinup': 'No dip belt: doing lat pulldown' },
+    });
+    put2.flush(put2.request.body);
   });
 });

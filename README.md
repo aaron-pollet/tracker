@@ -12,7 +12,7 @@ A personal log for a 29-week cut: calories and macros, morning weight, workouts 
 
 - **Offline-first.** Every edit is written to `localStorage` immediately and the day is marked dirty. Dirty days are `PUT` to the API (debounced) and stay queued across restarts until the server confirms them. See `frontend/src/app/core/tracker.store.ts`.
 - **Sync.** Runs on start, whenever the app comes back to the foreground, and when the network returns. It pushes pending days first, then pulls all days; server data replaces local data only for days with no unsynced edits.
-- **API.** `GET /api/days?from&to`, `GET|PUT|DELETE /api/days/{yyyy-mm-dd}`. `PUT` replaces the whole day, so retries are harmless. Tables: `day_log`, `food_entry`, `workout_set` (`backend/src/main/resources/db/migration`).
+- **API.** `GET /api/days?from&to`, `GET|PUT|DELETE /api/days/{yyyy-mm-dd}`. `PUT` replaces the whole day, so retries are harmless. Tables: `day_log`, `food_entry`, `workout_set`, `app_setting`, `exercise_note` (`backend/src/main/resources/db/migration`).
 - **Auth: email + password, one user.** Until you sign in, the app shows only a sign-in screen; your log isn't even loaded.
   - There is no sign-up and no users table. Your account is two Render env vars: `TRACKER_LOGIN_EMAIL` and `TRACKER_PASSWORD_HASH` (a bcrypt hash; the password itself is stored nowhere).
   - `POST /auth/login {email, password}` returns a session token (`LoginController`). Sessions last 30 days and are HMAC-signed with `TRACKER_SESSION_SECRET`; nothing is stored server-side. Every `/api` request sends `Authorization: Bearer <session>` (`ApiTokenFilter`).
@@ -24,12 +24,24 @@ A personal log for a 29-week cut: calories and macros, morning weight, workouts 
 
 ## Workout splits
 
-Splits are defined in code in `frontend/src/app/core/splits.ts`. Three exist now: **Full body** (A/B), **Apollonian** (Upper → Upper/Lower → Arms/Upper → Lower) and **Superhero Aesthetics** (Shoulders & Back → Lower Body → Chest & Arms, meant for Tue/Thu/Sat). Pick the active one under Settings; the choice is synced through `GET/PUT /api/settings`.
+Splits are defined in code in `frontend/src/app/core/splits.ts`; pick the active one under Settings (synced through `GET/PUT /api/settings`).
 
-- A workout is made of blocks (one program line each), and each block is made of slots. A slot with alternatives ("Bench press OR Dips") gets a picker; Δ/Θ/Ω are slots with a preset list of lats/shoulder/ab exercises.
-- Sets are stored per exercise id, so "Last time" history follows an exercise across workouts and splits (e.g. `squat`, `legpress`, `rdl` are shared). Reuse an id only for the same exercise.
+| Split | Rotation |
+|---|---|
+| **Full body** | A / B |
+| **Apollonian** | Upper → Upper/Lower → Arms/Upper → Lower |
+| **Superhero Aesthetics** | Shoulders & Back → Lower Body → Chest & Arms (Tue/Thu/Sat) |
+| **Warrior Shredding: Phase One** | A (Mon) / B (Wed) / C (Fri), reverse pyramid |
+| **Basic Beginner** | r/Fitness Basic Beginner Routine: A / B, 3×5+ |
+| **GZCLP** | Day 1–4 (T1/T2/T3) over Mon/Wed/Fri |
+
+- A workout is made of blocks (one program line each), and each block is made of slots. A slot with alternatives ("Bench press OR Dips") gets a picker. An exercise can carry a short `tip` from the program and the program's suggested rotations (`swaps`). A split can carry a `progression` line shown on the Train tab.
+- **Swapping.** Every exercise can be swapped for a similar one (same movement pattern and main muscles) from `core/exercises.ts`, with the program's own rotations offered first. The swap keeps the slot's sets and reps, and the app shows whichever exercise you used last in that slot, so a swap sticks. An exercise that already has its own slot in the workout is never offered, so nothing is logged twice in one session.
+- **Notes.** Each exercise slot of a split can have a standing note (e.g. why you swapped it), keyed `split/workout/slot`, synced through `GET/PUT /api/notes` (table `exercise_note`).
+- Sets are stored per exercise id, so "Last time" history follows an exercise across workouts and splits (e.g. `squat`, `legpress`, `rdl` are shared). Reuse an id only for the same exercise. GZCLP's lighter T2 work uses `-t2` ids (`squat-t2`), so it doesn't mix with the heavy T1 history.
 - Each logged day stores its split and workout id (`day_log.workout_split` / `workout_type`), so old days still show correctly after you switch.
-- To add a split, add an entry to `SPLITS`. The test in `core.spec.ts` checks ids are unique and well-formed.
+- To add a split, add an entry to `SPLITS`. The tests in `core.spec.ts` check ids are unique and well-formed and that every exercise can be swapped.
+- **+ Set** adds extra set rows (up to 20), e.g. for GZCLP's 6×2 and 10×1 stages.
 
 ## Local development
 

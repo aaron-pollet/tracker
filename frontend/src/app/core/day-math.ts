@@ -1,6 +1,6 @@
 import { addDays } from './dates';
 import { Day, Days, Food, SetEntry } from './day.model';
-import { Slot, Split, WorkoutDef } from './splits';
+import { ExerciseOption, Split, WorkoutDef } from './splits';
 
 export interface Totals {
   kcal: number;
@@ -68,19 +68,19 @@ export function lastSets(days: Days, s: string, exId: string) {
 }
 
 /**
- * Which alternative of a slot to show: the one with sets logged on `s`, else the one used most recently
- * before `s`, else the first.
+ * Which exercise of a slot to show, out of its choices (the program's options and any swaps): the one with
+ * sets logged on `s`, else the one used most recently before `s` (so a swap sticks), else the first.
  */
-export function defaultOption(days: Days, s: string, slot: Slot): string {
+export function defaultOption(days: Days, s: string, options: ExerciseOption[]): string {
   const today = days[s]?.workout?.sets ?? {};
-  const logged = slot.options.find((o) => today[o.id]?.some(filled));
+  const logged = options.find((o) => today[o.id]?.some(filled));
   if (logged) return logged.id;
   let best: { id: string; date: string } | null = null;
-  for (const o of slot.options) {
+  for (const o of options) {
     const last = lastSets(days, s, o.id);
     if (last && (!best || last.date > best.date)) best = { id: o.id, date: last.date };
   }
-  return best?.id ?? slot.options[0].id;
+  return best?.id ?? options[0].id;
 }
 
 /** Up to 10 distinct foods, most recently logged first. */

@@ -716,3 +716,55 @@ nav.tabs {
     transition: none !important;
   }
 }
+
+/* ---------- exercise swap + notes ---------- */
+.ex-h small {
+  display: block;
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+.ex-tools {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin-bottom: 6px;
+}
+.ex-tools .sel {
+  flex: 1;
+  min-width: 0;
+  margin-bottom: 0;
+}
+.ex-tools .btn {
+  flex: none;
+}
+.tip {
+  font-size: 12px;
+  color: var(--muted);
+  margin-bottom: 6px;
+}
+.ex-note {
+  font-size: 13px;
+  margin: 0 0 6px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: var(--accent-soft);
+  white-space: pre-wrap;
+}
+textarea.note-in {
+  width: 100%;
+  border-radius: 10px;
+  border: 1px solid var(--accent);
+  background: var(--bg);
+  padding: 8px 10px;
+  font: inherit;
+  font-size: 16px;
+  color: inherit;
+  resize: vertical;
+  margin-bottom: 4px;
+}
+.addset {
+  margin-top: 8px;
+}

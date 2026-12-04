@@ -14,6 +14,9 @@ export type SyncState =
 const DAYS_KEY = 'tracker-days-v1';
 const DIRTY_KEY = 'tracker-dirty-v1';
 const PREFS_KEY = 'tracker-prefs-v1';
+const NOTES_KEY = 'tracker-notes-v1';
+const NOTE_MAX = 300;
+const NOTE_KEY = /^[A-Za-z0-9-]{1,40}\/[A-Za-z0-9-]{1,40}\/[A-Za-z0-9-]{1,40}$/;
 const DEBOUNCE_MS = 600;
 const WAKING_AFTER_MS = 3000;
 const REQUEST_TIMEOUT_MS = 90_000; // Render's free tier can take ~1 min to wake
@@ -32,6 +35,18 @@ function write(key: string, value: unknown) {
   } catch {
     /* storage full or blocked */
   }
+}
+
+/** Keeps only well-formed, non-empty notes. */
+function cleanNotes(raw: unknown): Record<string, string> {
+  const out: Record<string, string> = {};
+  if (raw && typeof raw === 'object') {
+    for (const [k, v] of Object.entries(raw)) {
+      const text = typeof v === 'string' ? v.trim().slice(0, NOTE_MAX) : '';
+      if (NOTE_KEY.test(k) && text) out[k] = text;
+    }
+  }
+  return out;
 }
 
 function loadDays(): Days {
@@ -75,6 +90,11 @@ export class TrackerStore {
   );
   readonly activeSplit = computed(() => findSplit(this.activeSplitId()));
   private prefsDirty = !!this.prefs.dirty;
+
+  /** Standing notes on exercises ("split/workout/slot" -> text). Synced as a whole, like prefs. */
+  private readonly notesStored = read<{ notes?: unknown; dirty?: boolean }>(NOTES_KEY, {});
+  readonly notes = signal<Record<string, string>>(cleanNotes(this.notesStored.notes));
+  private notesDirty = !!this.notesStored.dirty;
 
   readonly curDay = computed(() => this.days()[this.cur()] ?? emptyDay(this.cur()));
   readonly isToday = computed(() => this.cur() === todayStr());
@@ -126,6 +146,13 @@ export class TrackerStore {
     if (!incoming.length) return 0;
     const split = (raw as any)?.activeSplit;
     if (isSplitId(split)) this.setActiveSplit(split);
+    const notes = cleanNotes((raw as any)?.notes);
+    if (Object.keys(notes).length) {
+      this.notes.update((all) => ({ ...all, ...notes }));
+      this.notesDirty = true;
+      this.saveNotes();
+      this.pushNotes();
+    }
     this.days.update((all) => {
       const next = { ...all };
       incoming.forEach((d) => (next[d.date] = d));
@@ -143,6 +170,7 @@ export class TrackerStore {
         version: 2,
         exportedAt: new Date().toISOString(),
         activeSplit: this.activeSplitId(),
+        notes: this.notes(),
         days: this.days(),
       },
       null,
@@ -156,6 +184,47 @@ export class TrackerStore {
     this.prefsDirty = true;
     this.savePrefs();
     this.pushPrefs();
+  }
+
+  /** Sets or (with empty text) removes the note on one exercise slot. */
+  setNote(key: string, text: string) {
+    if (!NOTE_KEY.test(key)) return;
+    const value = text.trim().slice(0, NOTE_MAX);
+    if ((this.notes()[key] ?? '') === value) return;
+    this.notes.update((all) => {
+      const next = { ...all };
+      if (value) next[key] = value;
+      else delete next[key];
+      return next;
+    });
+    this.notesDirty = true;
+    this.saveNotes();
+    this.pushNotes();
+  }
+
+  private saveNotes() {
+    write(NOTES_KEY, { notes: this.notes(), dirty: this.notesDirty });
+  }
+
+  private async pushNotes(): Promise<boolean> {
+    if (!this.notesDirty) return true;
+    if (!this.settings.configured()) {
+      this.sync.set('local');
+      return false;
+    }
+    const sent = this.notes();
+    try {
+      await this.request(this.api.putNotes({ notes: sent }));
+      if (this.notes() === sent) {
+        this.notesDirty = false;
+        this.saveNotes();
+      }
+      this.succeeded();
+      return true;
+    } catch (e) {
+      this.failed(e);
+      return false;
+    }
   }
 
   private savePrefs() {
@@ -240,6 +309,7 @@ export class TrackerStore {
     const pushed = await Promise.all([
       ...Object.keys(this.dirty).map((s) => this.flush(s)),
       this.pushPrefs(),
+      this.pushNotes(),
     ]);
     if (pushed.includes(false)) return;
     let server: Day[];
@@ -248,6 +318,11 @@ export class TrackerStore {
       if (!this.prefsDirty && isSplitId(prefs?.activeSplit)) {
         this.activeSplitId.set(prefs.activeSplit);
         this.savePrefs();
+      }
+      const notes = await this.request(this.api.getNotes());
+      if (!this.notesDirty) {
+        this.notes.set(cleanNotes(notes?.notes));
+        this.saveNotes();
       }
       server = await this.request(this.api.list());
     } catch (e) {
