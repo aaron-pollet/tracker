@@ -2,6 +2,7 @@ import { HttpClient, HttpInterceptorFn } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
 import { Day } from './day.model';
+import type { ExtraExercise } from './exercises';
 import { SettingsService } from './settings.service';
 
 @Injectable({ providedIn: 'root' })
@@ -33,6 +34,15 @@ export class ApiService {
     return this.http.get<Notes>(this.url('/api/notes'));
   }
 
+  getExtras(): Observable<Extras> {
+    return this.http.get<Extras>(this.url('/api/extras'));
+  }
+
+  /** Replaces all added exercises on the server. */
+  putExtras(extras: Extras): Observable<Extras> {
+    return this.http.put<Extras>(this.url('/api/extras'), extras);
+  }
+
   /** Replaces all notes on the server. */
   putNotes(notes: Notes): Observable<Notes> {
     return this.http.put<Notes>(this.url('/api/notes'), notes);
@@ -47,6 +57,11 @@ export interface Prefs {
 /** Standing notes on exercises, keyed "split/workout/slot"; mirrors the backend's NotesDto. */
 export interface Notes {
   notes: Record<string, string>;
+}
+
+/** Exercises added to a split's workout, keyed "split/workout"; mirrors the backend's ExtrasDto. */
+export interface Extras {
+  extras: Record<string, ExtraExercise[]>;
 }
 
 /** Adds the session token, but only to requests aimed at our own backend. */

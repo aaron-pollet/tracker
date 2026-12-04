@@ -38,6 +38,7 @@ describe('TrackerStore sync', () => {
     const { store, http } = setup();
     (await expectReq(http, 'GET', `${API}/api/settings`)).flush({ activeSplit: null });
     (await expectReq(http, 'GET', `${API}/api/notes`)).flush({ notes: {} });
+    (await expectReq(http, 'GET', `${API}/api/extras`)).flush({ extras: {} });
     const req = await expectReq(http, 'GET', `${API}/api/days`);
     expect(req.request.headers.get('Authorization')).toBe(`Bearer ${SESSION}`);
     req.flush([{ ...emptyDay('2026-12-07'), weight: 104.2 }]);
@@ -58,6 +59,8 @@ describe('TrackerStore sync', () => {
     (await expectReq(http, 'GET', `${API}/api/settings`)).flush({ activeSplit: null });
 
     (await expectReq(http, 'GET', `${API}/api/notes`)).flush({ notes: {} });
+
+    (await expectReq(http, 'GET', `${API}/api/extras`)).flush({ extras: {} });
     const get = await expectReq(http, 'GET', `${API}/api/days`);
     get.flush([local]);
     await vi.waitFor(() => expect(store.sync()).toBe('synced'));
@@ -72,6 +75,8 @@ describe('TrackerStore sync', () => {
     (await expectReq(http, 'GET', `${API}/api/settings`)).flush({ activeSplit: null });
 
     (await expectReq(http, 'GET', `${API}/api/notes`)).flush({ notes: {} });
+
+    (await expectReq(http, 'GET', `${API}/api/extras`)).flush({ extras: {} });
     (await expectReq(http, 'GET', `${API}/api/days`)).flush([]);
     // the server didn't have this day, so it is pushed
     const put = await expectReq(http, 'PUT', `${API}/api/days/2026-12-09`);
@@ -100,6 +105,7 @@ describe('TrackerStore sync', () => {
     const { store, http } = setup();
     (await expectReq(http, 'GET', `${API}/api/settings`)).flush({ activeSplit: 'apollonian' });
     (await expectReq(http, 'GET', `${API}/api/notes`)).flush({ notes: {} });
+    (await expectReq(http, 'GET', `${API}/api/extras`)).flush({ extras: {} });
     (await expectReq(http, 'GET', `${API}/api/days`)).flush([]);
     await vi.waitFor(() => expect(store.sync()).toBe('synced'));
     expect(store.activeSplit().name).toBe('Apollonian');
@@ -120,6 +126,7 @@ describe('TrackerStore sync', () => {
     const { store, http } = setup();
     (await expectReq(http, 'GET', `${API}/api/settings`)).flush({ activeSplit: null });
     (await expectReq(http, 'GET', `${API}/api/notes`)).flush({ notes: {} });
+    (await expectReq(http, 'GET', `${API}/api/extras`)).flush({ extras: {} });
     (await expectReq(http, 'GET', `${API}/api/days`)).flush([]);
     await vi.waitFor(() => expect(store.sync()).toBe('synced'));
 
@@ -138,6 +145,7 @@ describe('TrackerStore sync', () => {
     (await expectReq(http, 'GET', `${API}/api/notes`)).flush({
       notes: { 'gzclp/d1/squat': 'Use the safety bars' },
     });
+    (await expectReq(http, 'GET', `${API}/api/extras`)).flush({ extras: {} });
     (await expectReq(http, 'GET', `${API}/api/days`)).flush([]);
     await vi.waitFor(() => expect(store.sync()).toBe('synced'));
     expect(store.notes()).toEqual({ 'gzclp/d1/squat': 'Use the safety bars' });
@@ -161,6 +169,28 @@ describe('TrackerStore sync', () => {
     expect(put2.request.body).toEqual({
       notes: { 'warrior-1/C/wchinup': 'No dip belt: doing lat pulldown' },
     });
+    put2.flush(put2.request.body);
+  });
+
+  it('adds and removes extra exercises per workout and syncs them', async () => {
+    const { store, http } = setup();
+    (await expectReq(http, 'GET', `${API}/api/settings`)).flush({ activeSplit: null });
+    (await expectReq(http, 'GET', `${API}/api/notes`)).flush({ notes: {} });
+    (await expectReq(http, 'GET', `${API}/api/extras`)).flush({ extras: {} });
+    (await expectReq(http, 'GET', `${API}/api/days`)).flush([]);
+    await vi.waitFor(() => expect(store.sync()).toBe('synced'));
+
+    const facepull = { id: 'facepull', name: 'Face pulls', sets: 3, reps: '12–15' };
+    expect(store.addExtra('warrior-1', 'C', facepull)).toBe(true);
+    expect(store.addExtra('warrior-1', 'C', facepull)).toBe(false); // already there
+    const put = await expectReq(http, 'PUT', `${API}/api/extras`);
+    expect(put.request.body).toEqual({ extras: { 'warrior-1/C': [facepull] } });
+    put.flush(put.request.body);
+
+    store.removeExtra('warrior-1', 'C', 'facepull');
+    expect(store.extras()).toEqual({});
+    const put2 = await expectReq(http, 'PUT', `${API}/api/extras`);
+    expect(put2.request.body).toEqual({ extras: {} });
     put2.flush(put2.request.body);
   });
 });

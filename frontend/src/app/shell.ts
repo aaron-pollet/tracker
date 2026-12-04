@@ -62,6 +62,11 @@ export class Shell {
       icon: 'M7 3v8a3 3 0 0 0 3 3v7M10 3v6M4 3v6a3 3 0 0 0 3 3M17 3c-2 2-2 6 0 8v10',
     },
     { path: '/train', label: 'Train', icon: 'M3 10v4M6 7v10M18 7v10M21 10v4M6 12h12' },
+    {
+      path: '/log',
+      label: 'Log',
+      icon: 'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4M8 14h2M14 14h2M8 17h2',
+    },
     { path: '/progress', label: 'Progress', icon: 'M3 20h18M5 16l5-5 4 3 6-7' },
   ];
 

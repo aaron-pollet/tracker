@@ -12,7 +12,7 @@ A personal log for a 29-week cut: calories and macros, morning weight, workouts 
 
 - **Offline-first.** Every edit is written to `localStorage` immediately and the day is marked dirty. Dirty days are `PUT` to the API (debounced) and stay queued across restarts until the server confirms them. See `frontend/src/app/core/tracker.store.ts`.
 - **Sync.** Runs on start, whenever the app comes back to the foreground, and when the network returns. It pushes pending days first, then pulls all days; server data replaces local data only for days with no unsynced edits.
-- **API.** `GET /api/days?from&to`, `GET|PUT|DELETE /api/days/{yyyy-mm-dd}`. `PUT` replaces the whole day, so retries are harmless. Tables: `day_log`, `food_entry`, `workout_set`, `app_setting`, `exercise_note` (`backend/src/main/resources/db/migration`).
+- **API.** `GET /api/days?from&to`, `GET|PUT|DELETE /api/days/{yyyy-mm-dd}`. `PUT` replaces the whole day, so retries are harmless. Tables: `day_log`, `food_entry`, `workout_set`, `app_setting`, `exercise_note`, `workout_extra` (`backend/src/main/resources/db/migration`).
 - **Auth: email + password, one user.** Until you sign in, the app shows only a sign-in screen; your log isn't even loaded.
   - There is no sign-up and no users table. Your account is two Render env vars: `TRACKER_LOGIN_EMAIL` and `TRACKER_PASSWORD_HASH` (a bcrypt hash; the password itself is stored nowhere).
   - `POST /auth/login {email, password}` returns a session token (`LoginController`). Sessions last 30 days and are HMAC-signed with `TRACKER_SESSION_SECRET`; nothing is stored server-side. Every `/api` request sends `Authorization: Bearer <session>` (`ApiTokenFilter`).
@@ -42,6 +42,11 @@ Splits are defined in code in `frontend/src/app/core/splits.ts`; pick the active
 - Each logged day stores its split and workout id (`day_log.workout_split` / `workout_type`), so old days still show correctly after you switch.
 - To add a split, add an entry to `SPLITS`. The tests in `core.spec.ts` check ids are unique and well-formed and that every exercise can be swapped.
 - **+ Set** adds extra set rows (up to 20), e.g. for GZCLP's 6×2 and 10×1 stages.
+- **Extra exercises.** You can add exercises to a split's workout (from the catalog, or any name you type) with their own sets and reps. They appear in a separate dashed "Extra exercises" card, each marked **Extra**, every time you do that workout, until you remove them. Removing one keeps its past logs. Synced through `GET/PUT /api/extras` (table `workout_extra`), keyed `split/workout`; a typed name gets a stable id `c-<slug>`.
+
+## Log (agenda)
+
+The **Log** tab shows a month calendar with a dot per day for a workout, food, a weigh-in and tennis, plus a month summary. Tap a day to see what you logged (weight, kcal and macros against the target, the workout with every exercise's sets); **Open this day** jumps to it on the other tabs to edit.
 
 ## Local development
 

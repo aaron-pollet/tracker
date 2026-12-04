@@ -10,7 +10,7 @@ import {
 } from './day-math';
 import { Days, emptyDay, hasData, normalizeDay } from './day.model';
 import { GOAL_W, KCAL, MAINT_AFTER, targetFor } from './plan';
-import { baseId, EXERCISE_NAMES, slotChoices } from './exercises';
+import { baseId, cleanExtras, customExerciseId, EXERCISE_NAMES, slotChoices } from './exercises';
 import { findSplit, findWorkout, SPLITS } from './splits';
 
 const day = (date: string, patch: Partial<ReturnType<typeof emptyDay>> = {}) => ({
@@ -179,6 +179,34 @@ describe('day math', () => {
     expect(t2.similar.map((o) => o.id)).toContain('dbbench-t2');
     expect(t2.similar.find((o) => o.id === 'dbbench-t2')!.name).toBe('Flat DB bench press (T2)');
     expect(t2.similar.every((o) => o.id.endsWith('-t2'))).toBe(true);
+  });
+
+  it('never offers an added extra exercise as a swap', () => {
+    const c = findWorkout(findSplit('warrior-1'), 'C')!;
+    const chins = c.blocks[0][1];
+    expect(slotChoices(c, chins).similar.map((o) => o.id)).toContain('pulldown');
+    expect(slotChoices(c, chins, ['pulldown']).similar.map((o) => o.id)).not.toContain('pulldown');
+  });
+
+  it('makes stable ids for exercises you name yourself', () => {
+    expect(customExerciseId('Landmine Row')).toBe('c-landmine-row');
+    expect(customExerciseId('  Café curls (cable)! ')).toBe('c-cafe-curls-cable');
+    expect(customExerciseId('***')).toBe('');
+    expect(customExerciseId('x'.repeat(80)).length).toBeLessThanOrEqual(32);
+  });
+
+  it('cleans stored extras', () => {
+    expect(
+      cleanExtras({
+        'warrior-1/C': [
+          { id: 'facepull', name: 'Face pulls', sets: 3, reps: '12–15' },
+          { id: 'facepull', name: 'dupe', sets: 3, reps: '' },
+          { id: 'bad id', name: 'x', sets: 3, reps: '' },
+          { id: 'shrug', name: 'Shrugs', sets: 0, reps: '' },
+        ],
+        'no-slash': [{ id: 'shrug', name: 'Shrugs', sets: 3, reps: '' }],
+      }),
+    ).toEqual({ 'warrior-1/C': [{ id: 'facepull', name: 'Face pulls', sets: 3, reps: '12–15' }] });
   });
 
   it('can swap every exercise in every split', () => {

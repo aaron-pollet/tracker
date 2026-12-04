@@ -4,7 +4,13 @@ import { firstValueFrom, timeout } from 'rxjs';
 
 const KEY = 'tracker-auth-v1';
 /** Everything the app keeps about your log on this device; removed on sign-out. */
-const DATA_KEYS = ['tracker-days-v1', 'tracker-dirty-v1', 'tracker-prefs-v1', 'tracker-notes-v1'];
+const DATA_KEYS = [
+  'tracker-days-v1',
+  'tracker-dirty-v1',
+  'tracker-prefs-v1',
+  'tracker-notes-v1',
+  'tracker-extras-v1',
+];
 const isLocal = () => ['localhost', '127.0.0.1'].includes(location.hostname);
 const SIGN_IN_TIMEOUT_MS = 90_000; // Render's free tier can take ~1 min to wake
 

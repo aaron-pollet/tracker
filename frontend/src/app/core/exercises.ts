@@ -8,203 +8,251 @@ import type { ExerciseOption, Slot, WorkoutDef } from './splits';
  * Ids are shared with splits.ts: sets are stored per exercise id, so a swapped-in exercise keeps its own
  * "last time" history. Reuse an id only for the same exercise.
  */
-const GROUPS: [string, string][][] = [
-  // Vertical pull (lats)
-  [
-    ['wpullup', 'Weighted pull-ups'],
-    ['wchinup', 'Weighted chin-ups'],
-    ['bwpullup', 'Pull-ups'],
-    ['chinup', 'Chin-ups'],
-    ['pullup', 'Assisted pull-up'],
-    ['negpullup', 'Pull-up negatives'],
-    ['pulldown', 'Lat pulldown'],
-    ['cgpulldown', 'Close-grip lat pulldown'],
-    ['sapulldown', 'Straight-arm pulldown'],
-  ],
-  // Horizontal pull (upper back)
-  [
-    ['row', 'Seated cable row'],
-    ['machinerow', 'Machine row'],
-    ['dbrow', 'DB rows'],
-    ['sacablerow', 'One-arm cable row'],
-    ['bbrow', 'Barbell rows'],
-    ['pendlay', 'Pendlay rows'],
-    ['sealrow', 'Seal rows'],
-    ['csrow', 'Chest-supported DB row'],
-    ['tbarrow', 'T-bar row'],
-    ['revrow', 'Inverted rows'],
-  ],
-  // Flat / horizontal press (chest, triceps)
-  [
-    ['bench', 'Bench press'],
-    ['dbbench', 'Flat DB bench press'],
-    ['cgbench', 'Close-grip bench press'],
-    ['machinepress', 'Machine chest press'],
-    ['smithbench', 'Smith machine bench press'],
-    ['dips', 'Dips'],
-    ['wpushup', 'Weighted push-ups'],
-    ['pushup', 'Push-ups'],
-  ],
-  // Incline press (upper chest)
-  [
-    ['bbincline', 'Incline barbell press'],
-    ['incline', 'Incline DB press'],
-    ['smithincline', 'Smith machine incline press'],
-    ['inclinemachine', 'Incline machine press'],
-  ],
-  // Overhead press (shoulders)
-  [
-    ['bbohp', 'Standing BB overhead press'],
-    ['ohp', 'Seated DB shoulder press'],
-    ['dbohp', 'DB overhead press'],
-    ['machineohp', 'Machine shoulder press'],
-    ['landminepress', 'Landmine press'],
-    ['arnold', 'Arnold press'],
-  ],
-  // Squat (quads, both legs)
-  [
-    ['squat', 'Barbell back squat'],
-    ['frontsquat', 'Front squat'],
-    ['legpress', 'Leg press'],
-    ['hacksquat', 'Hack squat'],
-    ['smithsquat', 'Smith machine squat'],
-    ['gobletsquat', 'Goblet squat'],
-  ],
-  // Single leg
-  [
-    ['bss', 'Bulgarian split squats'],
-    ['lunge', 'Lunges'],
-    ['revlunge', 'Reverse lunges'],
-    ['splitsquat', 'Split squats'],
-    ['stepup', 'Step-ups'],
-  ],
-  // Hinge (hamstrings, glutes, back)
-  [
-    ['deadlift', 'Deadlifts'],
-    ['rdl', 'Romanian deadlift'],
-    ['dbrdl', 'DB Romanian deadlift'],
-    ['trapbardl', 'Trap-bar deadlift'],
-    ['rackpull', 'Rack pulls'],
-    ['sldbrdl', 'Single-leg DB RDLs'],
-    ['goodmorning', 'Good mornings'],
-    ['hyperext', 'Hyperextensions'],
-    ['pullthrough', 'Cable pull-throughs'],
-  ],
-  // Explosive pull (only a suggested rotation, not a general substitute)
-  [['hangclean', 'Power hang cleans']],
-  // Quads, isolation
-  [
-    ['legext', 'Leg extensions'],
-    ['sissysquat', 'Sissy squats'],
-    ['spanishsquat', 'Spanish squats'],
-    ['revnordic', 'Reverse Nordics'],
-  ],
-  // Hamstring curl
-  [
-    ['legcurl', 'Leg curl'],
-    ['seatedlegcurl', 'Seated leg curl'],
-    ['nordic', 'Nordic curls'],
-    ['ballcurl', 'Stability-ball leg curl'],
-  ],
-  // Calves
-  [
-    ['calfraise', 'Standing calf raises'],
-    ['seatedcalf', 'Seated calf raises'],
-    ['legpresscalf', 'Leg-press calf raises'],
-    ['smithcalf', 'Smith machine calf raises'],
-  ],
-  // Biceps
-  [
-    ['curl', 'Biceps curl'],
-    ['bbcurl', 'BB curls'],
-    ['ezcurl', 'EZ-bar curls'],
-    ['dbcurl', 'DB curls'],
-    ['inclinecurl', 'DB incline curls'],
-    ['cablecurl', 'Cable curls'],
-    ['preachercurl', 'Preacher curls'],
-  ],
-  // Hammer curls (brachialis, forearms)
-  [
-    ['hammercurl', 'Hammer curls'],
-    ['ropehammer', 'Rope hammer curls'],
-    ['inclinehammer', 'Incline hammer curls'],
-    ['crosshammer', 'Cross-body hammer curls'],
-  ],
-  // Triceps
-  [
-    ['pushdown', 'Triceps rope pushdown'],
-    ['tripushdown', 'Triceps push-downs'],
-    ['ohtriext', 'Overhead cable triceps extension'],
-    ['ohtriext1', 'One-arm overhead triceps extension'],
-    ['frenchpress', 'French press'],
-    ['skullcrusher', 'Skull-crushers'],
-    ['cgbench', 'Close-grip bench press'],
-    ['diamondpushup', 'Diamond push-ups'],
-  ],
-  // Side delts
-  [
-    ['lateralraise', 'Lateral raises'],
-    ['lateral', 'Cable lateral raise'],
-    ['machinelateral', 'Machine lateral raise'],
-    ['uprightrow', 'Upright rows'],
-    ['dbuprightrow', 'DB upright rows'],
-  ],
-  // Rear delts
-  [
-    ['reardelt', 'Rear-delt (bent-over) flyes'],
-    ['facepull', 'Face pulls'],
-    ['reversepecdeck', 'Reverse pec deck'],
-    ['cablereardelt', 'Cable rear-delt fly'],
-  ],
-  // Chest fly
-  [
-    ['dbfly', 'DB flies'],
-    ['inclinefly', 'Incline DB flies'],
-    ['cablefly', 'Cable flies'],
-    ['pecdeck', 'Pec deck'],
-  ],
-  // Abs
-  [
-    ['hlr', 'Hanging leg raises'],
-    ['kneeraise', 'Hanging knee raises'],
-    ['sidekneeup', 'Side-to-side knee ups'],
-    ['captainsraise', "Captain's chair knee raises"],
-    ['cablecrunch', 'Cable crunches'],
-    ['abwheel', 'Ab-wheel rollouts'],
-    ['declinecrunch', 'Decline crunches'],
-    ['plank', 'Plank (reps = seconds)'],
-    ['deadbug', 'Dead bugs'],
-  ],
-  // Neck
-  [
-    ['neckcurl', 'Neck curls'],
-    ['neckext', 'Neck extensions'],
-    ['necklateral', 'Lateral neck raises'],
-  ],
-  // Traps
-  [
-    ['shrug', 'Shrugs'],
-    ['dbshrug', 'DB shrugs'],
-    ['trapbarshrug', 'Trap-bar shrugs'],
-  ],
-  // Loaded carries
-  [
-    ['carry', "Farmer's carry (reps = metres)"],
-    ['suitcasecarry', 'Suitcase carry (reps = metres)'],
-    ['trapbarcarry', 'Trap-bar carry (reps = metres)'],
-  ],
+const GROUPS: { label: string; items: [string, string][] }[] = [
+  {
+    label: 'Back: vertical pull (lats)',
+    items: [
+      ['wpullup', 'Weighted pull-ups'],
+      ['wchinup', 'Weighted chin-ups'],
+      ['bwpullup', 'Pull-ups'],
+      ['chinup', 'Chin-ups'],
+      ['pullup', 'Assisted pull-up'],
+      ['negpullup', 'Pull-up negatives'],
+      ['pulldown', 'Lat pulldown'],
+      ['cgpulldown', 'Close-grip lat pulldown'],
+      ['sapulldown', 'Straight-arm pulldown'],
+    ],
+  },
+  {
+    label: 'Back: rows',
+    items: [
+      ['row', 'Seated cable row'],
+      ['machinerow', 'Machine row'],
+      ['dbrow', 'DB rows'],
+      ['sacablerow', 'One-arm cable row'],
+      ['bbrow', 'Barbell rows'],
+      ['pendlay', 'Pendlay rows'],
+      ['sealrow', 'Seal rows'],
+      ['csrow', 'Chest-supported DB row'],
+      ['tbarrow', 'T-bar row'],
+      ['revrow', 'Inverted rows'],
+    ],
+  },
+  {
+    label: 'Chest: flat press',
+    items: [
+      ['bench', 'Bench press'],
+      ['dbbench', 'Flat DB bench press'],
+      ['cgbench', 'Close-grip bench press'],
+      ['machinepress', 'Machine chest press'],
+      ['smithbench', 'Smith machine bench press'],
+      ['dips', 'Dips'],
+      ['wpushup', 'Weighted push-ups'],
+      ['pushup', 'Push-ups'],
+    ],
+  },
+  {
+    label: 'Chest: incline press',
+    items: [
+      ['bbincline', 'Incline barbell press'],
+      ['incline', 'Incline DB press'],
+      ['smithincline', 'Smith machine incline press'],
+      ['inclinemachine', 'Incline machine press'],
+    ],
+  },
+  {
+    label: 'Shoulders: overhead press',
+    items: [
+      ['bbohp', 'Standing BB overhead press'],
+      ['ohp', 'Seated DB shoulder press'],
+      ['dbohp', 'DB overhead press'],
+      ['machineohp', 'Machine shoulder press'],
+      ['landminepress', 'Landmine press'],
+      ['arnold', 'Arnold press'],
+    ],
+  },
+  {
+    label: 'Legs: squat',
+    items: [
+      ['squat', 'Barbell back squat'],
+      ['frontsquat', 'Front squat'],
+      ['legpress', 'Leg press'],
+      ['hacksquat', 'Hack squat'],
+      ['smithsquat', 'Smith machine squat'],
+      ['gobletsquat', 'Goblet squat'],
+    ],
+  },
+  {
+    label: 'Legs: single leg',
+    items: [
+      ['bss', 'Bulgarian split squats'],
+      ['lunge', 'Lunges'],
+      ['revlunge', 'Reverse lunges'],
+      ['splitsquat', 'Split squats'],
+      ['stepup', 'Step-ups'],
+    ],
+  },
+  {
+    label: 'Legs: hinge (hamstrings, glutes)',
+    items: [
+      ['deadlift', 'Deadlifts'],
+      ['rdl', 'Romanian deadlift'],
+      ['dbrdl', 'DB Romanian deadlift'],
+      ['trapbardl', 'Trap-bar deadlift'],
+      ['rackpull', 'Rack pulls'],
+      ['sldbrdl', 'Single-leg DB RDLs'],
+      ['goodmorning', 'Good mornings'],
+      ['hyperext', 'Hyperextensions'],
+      ['pullthrough', 'Cable pull-throughs'],
+    ],
+  },
+  { label: 'Olympic lifts', items: [['hangclean', 'Power hang cleans']] },
+  {
+    label: 'Legs: quads',
+    items: [
+      ['legext', 'Leg extensions'],
+      ['sissysquat', 'Sissy squats'],
+      ['spanishsquat', 'Spanish squats'],
+      ['revnordic', 'Reverse Nordics'],
+    ],
+  },
+  {
+    label: 'Legs: hamstring curl',
+    items: [
+      ['legcurl', 'Leg curl'],
+      ['seatedlegcurl', 'Seated leg curl'],
+      ['nordic', 'Nordic curls'],
+      ['ballcurl', 'Stability-ball leg curl'],
+    ],
+  },
+  {
+    label: 'Legs: calves',
+    items: [
+      ['calfraise', 'Standing calf raises'],
+      ['seatedcalf', 'Seated calf raises'],
+      ['legpresscalf', 'Leg-press calf raises'],
+      ['smithcalf', 'Smith machine calf raises'],
+    ],
+  },
+  {
+    label: 'Arms: biceps',
+    items: [
+      ['curl', 'Biceps curl'],
+      ['bbcurl', 'BB curls'],
+      ['ezcurl', 'EZ-bar curls'],
+      ['dbcurl', 'DB curls'],
+      ['inclinecurl', 'DB incline curls'],
+      ['cablecurl', 'Cable curls'],
+      ['preachercurl', 'Preacher curls'],
+    ],
+  },
+  {
+    label: 'Arms: hammer curls',
+    items: [
+      ['hammercurl', 'Hammer curls'],
+      ['ropehammer', 'Rope hammer curls'],
+      ['inclinehammer', 'Incline hammer curls'],
+      ['crosshammer', 'Cross-body hammer curls'],
+    ],
+  },
+  {
+    label: 'Arms: triceps',
+    items: [
+      ['pushdown', 'Triceps rope pushdown'],
+      ['tripushdown', 'Triceps push-downs'],
+      ['ohtriext', 'Overhead cable triceps extension'],
+      ['ohtriext1', 'One-arm overhead triceps extension'],
+      ['frenchpress', 'French press'],
+      ['skullcrusher', 'Skull-crushers'],
+      ['cgbench', 'Close-grip bench press'],
+      ['diamondpushup', 'Diamond push-ups'],
+    ],
+  },
+  {
+    label: 'Shoulders: side delts',
+    items: [
+      ['lateralraise', 'Lateral raises'],
+      ['lateral', 'Cable lateral raise'],
+      ['machinelateral', 'Machine lateral raise'],
+      ['uprightrow', 'Upright rows'],
+      ['dbuprightrow', 'DB upright rows'],
+    ],
+  },
+  {
+    label: 'Shoulders: rear delts',
+    items: [
+      ['reardelt', 'Rear-delt (bent-over) flyes'],
+      ['facepull', 'Face pulls'],
+      ['reversepecdeck', 'Reverse pec deck'],
+      ['cablereardelt', 'Cable rear-delt fly'],
+    ],
+  },
+  {
+    label: 'Chest: flies',
+    items: [
+      ['dbfly', 'DB flies'],
+      ['inclinefly', 'Incline DB flies'],
+      ['cablefly', 'Cable flies'],
+      ['pecdeck', 'Pec deck'],
+    ],
+  },
+  {
+    label: 'Core: abs',
+    items: [
+      ['hlr', 'Hanging leg raises'],
+      ['kneeraise', 'Hanging knee raises'],
+      ['sidekneeup', 'Side-to-side knee ups'],
+      ['captainsraise', "Captain's chair knee raises"],
+      ['cablecrunch', 'Cable crunches'],
+      ['abwheel', 'Ab-wheel rollouts'],
+      ['declinecrunch', 'Decline crunches'],
+      ['plank', 'Plank (reps = seconds)'],
+      ['deadbug', 'Dead bugs'],
+    ],
+  },
+  {
+    label: 'Neck',
+    items: [
+      ['neckcurl', 'Neck curls'],
+      ['neckext', 'Neck extensions'],
+      ['necklateral', 'Lateral neck raises'],
+    ],
+  },
+  {
+    label: 'Traps',
+    items: [
+      ['shrug', 'Shrugs'],
+      ['dbshrug', 'DB shrugs'],
+      ['trapbarshrug', 'Trap-bar shrugs'],
+    ],
+  },
+  {
+    label: 'Carries',
+    items: [
+      ['carry', "Farmer's carry (reps = metres)"],
+      ['suitcasecarry', 'Suitcase carry (reps = metres)'],
+      ['trapbarcarry', 'Trap-bar carry (reps = metres)'],
+    ],
+  },
 ];
 
 /** Every exercise the app knows, by id. */
 export const EXERCISE_NAMES: Record<string, string> = {};
 const SIMILAR: Record<string, string[]> = {};
-for (const group of GROUPS) {
-  for (const [id, name] of group) {
+for (const { items } of GROUPS) {
+  for (const [id, name] of items) {
     EXERCISE_NAMES[id] ??= name;
-    const others = group.map(([o]) => o).filter((o) => o !== id);
+    const others = items.map(([o]) => o).filter((o) => o !== id);
     SIMILAR[id] = [...new Set([...(SIMILAR[id] ?? []), ...others])];
   }
 }
+
+/** The catalog by muscle group, for picking an extra exercise. */
+export const EXERCISE_GROUPS: { label: string; items: { id: string; name: string }[] }[] =
+  GROUPS.map((g) => ({
+    label: g.label,
+    items: g.items.map(([id, name]) => ({ id, name })),
+  }));
 
 /** Exercises similar to `id` (same movement pattern), in catalog order. */
 export const similarTo = (id: string): string[] => SIMILAR[id] ?? [];
@@ -225,10 +273,12 @@ export const baseId = (id: string) => id.replace(TIER, '');
 export function slotChoices(
   workout: WorkoutDef,
   slot: Slot,
+  extraIds: string[] = [],
 ): { program: ExerciseOption[]; similar: ExerciseOption[] } {
-  const taken = new Set(
-    workout.blocks.flat().flatMap((s) => (s.id === slot.id ? [] : s.options.map((o) => o.id))),
-  );
+  const taken = new Set([
+    ...workout.blocks.flat().flatMap((s) => (s.id === slot.id ? [] : s.options.map((o) => o.id))),
+    ...extraIds,
+  ]);
   const seen = new Set(slot.options.map((o) => o.id));
   const similar: ExerciseOption[] = [];
   for (const o of slot.options) {
@@ -251,3 +301,64 @@ export function slotChoices(
 /** Key for a standing note on one exercise slot of a split: "split/workout/slot". */
 export const noteKey = (split: string, workout: string, slot: string) =>
   `${split}/${workout}/${slot}`;
+
+/* ---------- extra exercises ---------- */
+
+/** An exercise you added to a split's workout, on top of the program. */
+export interface ExtraExercise {
+  id: string;
+  name: string;
+  sets: number;
+  reps: string;
+}
+
+export const EXTRA_MAX = 15;
+const ID = /^[A-Za-z0-9-]{1,38}$/;
+const WORKOUT_KEY = /^[A-Za-z0-9-]{1,40}\/[A-Za-z0-9-]{1,40}$/;
+
+/** Key for one workout of a split: "split/workout". */
+export const workoutKey = (split: string, workout: string) => `${split}/${workout}`;
+
+/** Slot id of an extra (for its note key); kept apart from the program's slot ids by the "x-" prefix. */
+export const extraSlotId = (exerciseId: string) => `x-${exerciseId}`;
+
+/**
+ * Id for an exercise you name yourself: "c-" plus a slug of the name, so the same name always gets the same
+ * id and keeps one history.
+ */
+export function customExerciseId(name: string): string {
+  const slug = name
+    .toLowerCase()
+    .normalize('NFKD')
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 30)
+    .replace(/-+$/, '');
+  return slug ? `c-${slug}` : '';
+}
+
+/** Keeps only well-formed extras: valid ids, 1–20 sets, no duplicates, at most EXTRA_MAX per workout. */
+export function cleanExtras(raw: unknown): Record<string, ExtraExercise[]> {
+  const out: Record<string, ExtraExercise[]> = {};
+  if (!raw || typeof raw !== 'object') return out;
+  for (const [k, list] of Object.entries(raw)) {
+    if (!WORKOUT_KEY.test(k) || !Array.isArray(list)) continue;
+    const seen = new Set<string>();
+    const clean: ExtraExercise[] = [];
+    for (const x of list) {
+      const id = String(x?.id ?? '');
+      const name = String(x?.name ?? '')
+        .trim()
+        .slice(0, 80);
+      const sets = Math.round(Number(x?.sets));
+      const reps = String(x?.reps ?? '')
+        .trim()
+        .slice(0, 20);
+      if (!ID.test(id) || seen.has(id) || !name || !(sets >= 1 && sets <= 20)) continue;
+      seen.add(id);
+      clean.push({ id, name, sets, reps });
+    }
+    if (clean.length) out[k] = clean.slice(0, EXTRA_MAX);
+  }
+  return out;
+}

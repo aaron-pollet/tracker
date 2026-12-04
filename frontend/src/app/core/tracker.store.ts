@@ -1,9 +1,10 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { computed, DestroyRef, inject, Injectable, signal } from '@angular/core';
+import { computed, DestroyRef, inject, Injectable, signal, WritableSignal } from '@angular/core';
 import { firstValueFrom, Observable, timeout } from 'rxjs';
 import { addDays, todayStr } from './dates';
 import { Day, Days, emptyDay, hasData, normalizeDay } from './day.model';
 import { ApiService } from './api.service';
+import { cleanExtras, EXTRA_MAX, ExtraExercise, workoutKey } from './exercises';
 import { AuthService } from './auth.service';
 import { DEFAULT_SPLIT, findSplit, isSplitId } from './splits';
 import { SettingsService } from './settings.service';
@@ -15,6 +16,7 @@ const DAYS_KEY = 'tracker-days-v1';
 const DIRTY_KEY = 'tracker-dirty-v1';
 const PREFS_KEY = 'tracker-prefs-v1';
 const NOTES_KEY = 'tracker-notes-v1';
+const EXTRAS_KEY = 'tracker-extras-v1';
 const NOTE_MAX = 300;
 const NOTE_KEY = /^[A-Za-z0-9-]{1,40}\/[A-Za-z0-9-]{1,40}\/[A-Za-z0-9-]{1,40}$/;
 const DEBOUNCE_MS = 600;
@@ -47,6 +49,42 @@ function cleanNotes(raw: unknown): Record<string, string> {
     }
   }
   return out;
+}
+
+/**
+ * A small map kept on this device and synced to the server as a whole (PUT replaces it).
+ * Edits mark it dirty until the server confirms them; while dirty, the server's copy doesn't overwrite it.
+ */
+class LocalDoc<T> {
+  readonly value: WritableSignal<T>;
+  dirty: boolean;
+
+  constructor(
+    private readonly key: string,
+    private readonly field: string,
+    readonly clean: (raw: unknown) => T,
+  ) {
+    const stored = read<Record<string, unknown>>(this.key, {});
+    this.value = signal(clean(stored[field]));
+    this.dirty = !!stored['dirty'];
+  }
+
+  save() {
+    write(this.key, { [this.field]: this.value(), dirty: this.dirty });
+  }
+
+  change(next: T) {
+    this.value.set(next);
+    this.dirty = true;
+    this.save();
+  }
+
+  /** Takes the server's copy unless there are local edits it hasn't confirmed yet. */
+  pull(raw: unknown) {
+    if (this.dirty) return;
+    this.value.set(this.clean(raw));
+    this.save();
+  }
 }
 
 function loadDays(): Days {
@@ -91,10 +129,13 @@ export class TrackerStore {
   readonly activeSplit = computed(() => findSplit(this.activeSplitId()));
   private prefsDirty = !!this.prefs.dirty;
 
-  /** Standing notes on exercises ("split/workout/slot" -> text). Synced as a whole, like prefs. */
-  private readonly notesStored = read<{ notes?: unknown; dirty?: boolean }>(NOTES_KEY, {});
-  readonly notes = signal<Record<string, string>>(cleanNotes(this.notesStored.notes));
-  private notesDirty = !!this.notesStored.dirty;
+  /** Standing notes on exercises ("split/workout/slot" -> text). */
+  private readonly notesDoc = new LocalDoc(NOTES_KEY, 'notes', cleanNotes);
+  readonly notes = this.notesDoc.value.asReadonly();
+
+  /** Exercises you added to a split's workout ("split/workout" -> extras). */
+  private readonly extrasDoc = new LocalDoc(EXTRAS_KEY, 'extras', cleanExtras);
+  readonly extras = this.extrasDoc.value.asReadonly();
 
   readonly curDay = computed(() => this.days()[this.cur()] ?? emptyDay(this.cur()));
   readonly isToday = computed(() => this.cur() === todayStr());
@@ -148,10 +189,13 @@ export class TrackerStore {
     if (isSplitId(split)) this.setActiveSplit(split);
     const notes = cleanNotes((raw as any)?.notes);
     if (Object.keys(notes).length) {
-      this.notes.update((all) => ({ ...all, ...notes }));
-      this.notesDirty = true;
-      this.saveNotes();
+      this.notesDoc.change({ ...this.notes(), ...notes });
       this.pushNotes();
+    }
+    const extras = cleanExtras((raw as any)?.extras);
+    if (Object.keys(extras).length) {
+      this.extrasDoc.change({ ...this.extras(), ...extras });
+      this.pushExtras();
     }
     this.days.update((all) => {
       const next = { ...all };
@@ -171,6 +215,7 @@ export class TrackerStore {
         exportedAt: new Date().toISOString(),
         activeSplit: this.activeSplitId(),
         notes: this.notes(),
+        extras: this.extras(),
         days: this.days(),
       },
       null,
@@ -191,33 +236,64 @@ export class TrackerStore {
     if (!NOTE_KEY.test(key)) return;
     const value = text.trim().slice(0, NOTE_MAX);
     if ((this.notes()[key] ?? '') === value) return;
-    this.notes.update((all) => {
-      const next = { ...all };
-      if (value) next[key] = value;
-      else delete next[key];
-      return next;
-    });
-    this.notesDirty = true;
-    this.saveNotes();
+    const next = { ...this.notes() };
+    if (value) next[key] = value;
+    else delete next[key];
+    this.notesDoc.change(next);
     this.pushNotes();
   }
 
-  private saveNotes() {
-    write(NOTES_KEY, { notes: this.notes(), dirty: this.notesDirty });
+  /** Adds an exercise to a split's workout. Returns false if it's already there or the workout is full. */
+  addExtra(split: string, workout: string, extra: ExtraExercise): boolean {
+    const key = workoutKey(split, workout);
+    const list = this.extras()[key] ?? [];
+    const next = cleanExtras({ [key]: [...list, extra] })[key] ?? [];
+    if (
+      list.length >= EXTRA_MAX ||
+      list.some((x) => x.id === extra.id) ||
+      next.length === list.length
+    ) {
+      return false;
+    }
+    this.extrasDoc.change({ ...this.extras(), [key]: next });
+    this.pushExtras();
+    return true;
   }
 
-  private async pushNotes(): Promise<boolean> {
-    if (!this.notesDirty) return true;
+  /** Removes an added exercise from a split's workout. Its logged sets stay in your history. */
+  removeExtra(split: string, workout: string, exerciseId: string) {
+    const key = workoutKey(split, workout);
+    const next = { ...this.extras() };
+    const list = (next[key] ?? []).filter((x) => x.id !== exerciseId);
+    if (list.length) next[key] = list;
+    else delete next[key];
+    this.extrasDoc.change(next);
+    this.pushExtras();
+  }
+
+  private pushNotes() {
+    return this.pushDoc(this.notesDoc, (notes) => this.api.putNotes({ notes }));
+  }
+
+  private pushExtras() {
+    return this.pushDoc(this.extrasDoc, (extras) => this.api.putExtras({ extras }));
+  }
+
+  private async pushDoc<T>(
+    doc: LocalDoc<T>,
+    put: (value: T) => Observable<unknown>,
+  ): Promise<boolean> {
+    if (!doc.dirty) return true;
     if (!this.settings.configured()) {
       this.sync.set('local');
       return false;
     }
-    const sent = this.notes();
+    const sent = doc.value();
     try {
-      await this.request(this.api.putNotes({ notes: sent }));
-      if (this.notes() === sent) {
-        this.notesDirty = false;
-        this.saveNotes();
+      await this.request(put(sent));
+      if (doc.value() === sent) {
+        doc.dirty = false;
+        doc.save();
       }
       this.succeeded();
       return true;
@@ -310,6 +386,7 @@ export class TrackerStore {
       ...Object.keys(this.dirty).map((s) => this.flush(s)),
       this.pushPrefs(),
       this.pushNotes(),
+      this.pushExtras(),
     ]);
     if (pushed.includes(false)) return;
     let server: Day[];
@@ -319,11 +396,8 @@ export class TrackerStore {
         this.activeSplitId.set(prefs.activeSplit);
         this.savePrefs();
       }
-      const notes = await this.request(this.api.getNotes());
-      if (!this.notesDirty) {
-        this.notes.set(cleanNotes(notes?.notes));
-        this.saveNotes();
-      }
+      this.notesDoc.pull((await this.request(this.api.getNotes()))?.notes);
+      this.extrasDoc.pull((await this.request(this.api.getExtras()))?.extras);
       server = await this.request(this.api.list());
     } catch (e) {
       this.failed(e);
