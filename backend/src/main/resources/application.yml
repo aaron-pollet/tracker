@@ -1,0 +1,36 @@
+# Production config. Secrets come from environment variables (set in the Render dashboard):
+#   SPRING_DATASOURCE_URL       jdbc:postgresql://<neon-host>/<db>?sslmode=require
+#   SPRING_DATASOURCE_USERNAME
+#   SPRING_DATASOURCE_PASSWORD
+#   TRACKER_API_TOKEN           long random string (openssl rand -hex 32)
+#   TRACKER_CORS_ORIGINS        e.g. https://<github-user>.github.io
+spring:
+  application:
+    name: tracker
+  datasource:
+    hikari:
+      # Let the pool drop to zero connections when idle so Neon can scale to zero (keeps it free).
+      minimum-idle: 0
+      maximum-pool-size: 3
+      idle-timeout: 60000
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate:
+        default_batch_fetch_size: 50
+
+server:
+  port: ${PORT:8080}
+  shutdown: graceful
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+
+tracker:
+  api-token: ${TRACKER_API_TOKEN:}
+  cors-origins: ${TRACKER_CORS_ORIGINS:http://localhost:4200}

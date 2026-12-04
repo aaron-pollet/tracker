@@ -1,0 +1,10 @@
+# Local development against docker-compose Postgres. These are throwaway local credentials, not secrets.
+spring:
+  datasource:
+    url: jdbc:postgresql://localhost:5432/tracker
+    username: tracker
+    password: tracker
+
+tracker:
+  api-token: dev-token
+  cors-origins: http://localhost:4200

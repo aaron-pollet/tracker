@@ -1,0 +1,143 @@
+package dev.tracker;
+
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.options;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.context.annotation.Import;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+
+@Import(TestcontainersConfiguration.class)
+@SpringBootTest(properties = {
+        "tracker.api-token=test-token",
+        "tracker.cors-origins=https://example.github.io"})
+@AutoConfigureMockMvc
+class DayApiTests {
+
+    private static final String AUTH = "Bearer test-token";
+
+    @Autowired
+    MockMvc mvc;
+
+    private static MockHttpServletRequestBuilder authed(MockHttpServletRequestBuilder b) {
+        return b.header(HttpHeaders.AUTHORIZATION, AUTH);
+    }
+
+    private static String day(String date, String foods, String workout) {
+        return """
+                {"date":"%s","weight":104.6,"tennis":true,"foods":[%s],"workout":%s}
+                """.formatted(date, foods, workout);
+    }
+
+    @Test
+    void putThenGetRoundTrips() throws Exception {
+        String body = day("2026-12-07",
+                """
+                {"name":"Greek yoghurt","kcal":150,"p":25,"c":8,"f":2},
+                {"name":"Chicken","kcal":330,"p":62,"c":0,"f":7}""",
+                """
+                {"type":"A","sets":{"squat":[{"kg":80,"reps":8},{"kg":null,"reps":null},{"kg":82.5,"reps":6}]}}""");
+        mvc.perform(authed(put("/api/days/2026-12-07")).contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isOk());
+
+        mvc.perform(authed(get("/api/days/2026-12-07")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.weight").value(104.6))
+                .andExpect(jsonPath("$.tennis").value(true))
+                .andExpect(jsonPath("$.foods.length()").value(2))
+                .andExpect(jsonPath("$.foods[0].name").value("Greek yoghurt"))
+                .andExpect(jsonPath("$.foods[1].p").value(62.0))
+                .andExpect(jsonPath("$.workout.type").value("A"))
+                // the skipped middle set is preserved as an empty entry so set numbers stay aligned
+                .andExpect(jsonPath("$.workout.sets.squat.length()").value(3))
+                .andExpect(jsonPath("$.workout.sets.squat[1].kg").isEmpty())
+                .andExpect(jsonPath("$.workout.sets.squat[2].kg").value(82.5));
+    }
+
+    @Test
+    void putReplacesFoodsAndWorkout() throws Exception {
+        mvc.perform(authed(put("/api/days/2026-12-08")).contentType(MediaType.APPLICATION_JSON).content(day(
+                        "2026-12-08", "{\"name\":\"A\",\"kcal\":1},{\"name\":\"B\",\"kcal\":2}",
+                        "{\"type\":\"B\",\"sets\":{\"row\":[{\"kg\":50,\"reps\":10}]}}")))
+                .andExpect(status().isOk());
+        mvc.perform(authed(put("/api/days/2026-12-08")).contentType(MediaType.APPLICATION_JSON).content(day(
+                        "2026-12-08", "{\"name\":\"C\",\"kcal\":3}", "null")))
+                .andExpect(status().isOk());
+
+        mvc.perform(authed(get("/api/days/2026-12-08")))
+                .andExpect(jsonPath("$.foods.length()").value(1))
+                .andExpect(jsonPath("$.foods[0].name").value("C"))
+                .andExpect(jsonPath("$.workout").isEmpty());
+    }
+
+    @Test
+    void listFiltersByRange() throws Exception {
+        for (String d : new String[] {"2027-01-01", "2027-01-02", "2027-01-05"}) {
+            mvc.perform(authed(put("/api/days/" + d)).contentType(MediaType.APPLICATION_JSON).content(day(d, "", "null")))
+                    .andExpect(status().isOk());
+        }
+        mvc.perform(authed(get("/api/days").param("from", "2027-01-01").param("to", "2027-01-03")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(2))
+                .andExpect(jsonPath("$[0].date").value("2027-01-01"))
+                .andExpect(jsonPath("$[1].date").value("2027-01-02"));
+    }
+
+    @Test
+    void deleteRemovesDay() throws Exception {
+        mvc.perform(authed(put("/api/days/2027-02-01")).contentType(MediaType.APPLICATION_JSON)
+                .content(day("2027-02-01", "{\"name\":\"X\",\"kcal\":1}", "null"))).andExpect(status().isOk());
+        mvc.perform(authed(delete("/api/days/2027-02-01"))).andExpect(status().isNoContent());
+        mvc.perform(authed(get("/api/days/2027-02-01"))).andExpect(status().isNotFound());
+    }
+
+    @Test
+    void rejectsMismatchedDateAndInvalidBody() throws Exception {
+        mvc.perform(authed(put("/api/days/2026-12-09")).contentType(MediaType.APPLICATION_JSON)
+                .content(day("2026-12-10", "", "null"))).andExpect(status().isBadRequest());
+        mvc.perform(authed(put("/api/days/2026-12-09")).contentType(MediaType.APPLICATION_JSON)
+                .content(day("2026-12-09", "", "{\"type\":\"Z\",\"sets\":{}}"))).andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void requiresValidToken() throws Exception {
+        mvc.perform(get("/api/days")).andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/days").header(HttpHeaders.AUTHORIZATION, "Bearer wrong"))
+                .andExpect(status().isUnauthorized());
+        mvc.perform(authed(get("/api/days"))).andExpect(status().isOk());
+    }
+
+    @Test
+    void corsPreflightAndUnauthorizedResponsesCarryCorsHeaders() throws Exception {
+        mvc.perform(options("/api/days/2026-12-07")
+                        .header(HttpHeaders.ORIGIN, "https://example.github.io")
+                        .header(HttpHeaders.ACCESS_CONTROL_REQUEST_METHOD, "PUT")
+                        .header(HttpHeaders.ACCESS_CONTROL_REQUEST_HEADERS, "authorization,content-type"))
+                .andExpect(status().isOk())
+                .andExpect(header().string(HttpHeaders.ACCESS_CONTROL_ALLOW_ORIGIN, "https://example.github.io"));
+
+        mvc.perform(get("/api/days").header(HttpHeaders.ORIGIN, "https://example.github.io"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(header().string(HttpHeaders.ACCESS_CONTROL_ALLOW_ORIGIN, "https://example.github.io"));
+
+        mvc.perform(options("/api/days").header(HttpHeaders.ORIGIN, "https://evil.example")
+                        .header(HttpHeaders.ACCESS_CONTROL_REQUEST_METHOD, "GET"))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void healthIsPublic() throws Exception {
+        mvc.perform(get("/actuator/health")).andExpect(status().isOk());
+    }
+}

@@ -1,0 +1,33 @@
+import { HttpClient, HttpInterceptorFn } from '@angular/common/http';
+import { inject, Injectable } from '@angular/core';
+import { Observable } from 'rxjs';
+import { Day } from './day.model';
+import { SettingsService } from './settings.service';
+
+@Injectable({ providedIn: 'root' })
+export class ApiService {
+  private readonly http = inject(HttpClient);
+  private readonly settings = inject(SettingsService);
+
+  private url(path: string) {
+    return this.settings.apiUrl() + path;
+  }
+
+  list(): Observable<Day[]> {
+    return this.http.get<Day[]>(this.url('/api/days'));
+  }
+
+  put(day: Day): Observable<Day> {
+    return this.http.put<Day>(this.url(`/api/days/${day.date}`), day);
+  }
+}
+
+/** Adds the API token, but only to requests aimed at our own backend. */
+export const authInterceptor: HttpInterceptorFn = (req, next) => {
+  const settings = inject(SettingsService);
+  const base = settings.apiUrl();
+  if (base && settings.token() && req.url.startsWith(base + '/api/')) {
+    req = req.clone({ setHeaders: { Authorization: `Bearer ${settings.token()}` } });
+  }
+  return next(req);
+};

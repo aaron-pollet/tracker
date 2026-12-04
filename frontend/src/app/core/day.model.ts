@@ -1,0 +1,69 @@
+import { WorkoutType } from './plan';
+
+/** Mirrors the backend's DayDto. */
+export interface Food {
+  name: string;
+  kcal: number;
+  p: number;
+  c: number;
+  f: number;
+}
+
+export interface SetEntry {
+  kg: number | null;
+  reps: number | null;
+}
+
+export interface Workout {
+  type: WorkoutType;
+  sets: Record<string, SetEntry[]>;
+}
+
+export interface Day {
+  date: string;
+  weight: number | null;
+  tennis: boolean;
+  foods: Food[];
+  workout: Workout | null;
+}
+
+export type Days = Record<string, Day>;
+
+export const emptyDay = (date: string): Day => ({ date, weight: null, tennis: false, foods: [], workout: null });
+
+const n = (v: unknown) => {
+  const x = typeof v === 'number' ? v : parseFloat(String(v ?? '').replace(',', '.'));
+  return Number.isFinite(x) ? x : 0;
+};
+const nOrNull = (v: unknown) => (v === null || v === undefined || v === '' ? null : Number.isFinite(n(v)) ? n(v) : null);
+
+/** Coerces anything day-shaped (server response, localStorage, imported file) into a valid Day. */
+export function normalizeDay(raw: unknown, date?: string): Day | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const r = raw as Record<string, any>;
+  const d = String(r['date'] ?? date ?? '');
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) return null;
+  const weight = nOrNull(r['weight']);
+  const foods: Food[] = Array.isArray(r['foods'])
+    ? r['foods'].map((f: any) => ({
+        name: String(f?.name ?? 'Food').slice(0, 80) || 'Food',
+        kcal: n(f?.kcal),
+        p: n(f?.p),
+        c: n(f?.c),
+        f: n(f?.f),
+      }))
+    : [];
+  let workout: Workout | null = null;
+  const w = r['workout'];
+  if (w && (w.type === 'A' || w.type === 'B')) {
+    const sets: Record<string, SetEntry[]> = {};
+    for (const [id, list] of Object.entries(w.sets ?? {})) {
+      if (Array.isArray(list)) sets[id] = list.map((s: any) => ({ kg: nOrNull(s?.kg), reps: nOrNull(s?.reps) }));
+    }
+    workout = { type: w.type, sets };
+  }
+  return { date: d, weight: weight && weight > 30 && weight < 300 ? weight : null, tennis: !!r['tennis'], foods, workout };
+}
+
+export const hasData = (d: Day | undefined) =>
+  !!d && (d.weight != null || d.foods.length > 0 || d.workout != null || d.tennis);

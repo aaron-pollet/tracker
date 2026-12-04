@@ -1,0 +1,90 @@
+import { provideHttpClient, withInterceptors } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { TestBed } from '@angular/core/testing';
+import { authInterceptor } from './api.service';
+import { emptyDay } from './day.model';
+import { TrackerStore } from './tracker.store';
+
+const API = 'https://api.test';
+
+function setup(local: Record<string, unknown> = {}, dirty: Record<string, number> = {}) {
+  localStorage.clear();
+  localStorage.setItem('tracker-settings-v1', JSON.stringify({ apiUrl: API, token: 'secret' }));
+  localStorage.setItem('tracker-days-v1', JSON.stringify(local));
+  localStorage.setItem('tracker-dirty-v1', JSON.stringify(dirty));
+  TestBed.configureTestingModule({
+    providers: [provideHttpClient(withInterceptors([authInterceptor])), provideHttpClientTesting()],
+  });
+  const store = TestBed.inject(TrackerStore);
+  const http = TestBed.inject(HttpTestingController);
+  return { store, http };
+}
+
+/** Waits for the store's promise chain to issue the next request. */
+const expectReq = (http: HttpTestingController, method: string, url: string) =>
+  vi.waitFor(() => http.expectOne((r) => r.method === method && r.url === url), { timeout: 2000 });
+
+afterEach(() => {
+  TestBed.inject(HttpTestingController).verify();
+  localStorage.clear();
+});
+
+describe('TrackerStore sync', () => {
+  it('pulls server days and sends the bearer token', async () => {
+    const { store, http } = setup();
+    const req = await expectReq(http, 'GET', `${API}/api/days`);
+    expect(req.request.headers.get('Authorization')).toBe('Bearer secret');
+    req.flush([{ ...emptyDay('2026-12-07'), weight: 104.2 }]);
+
+    await vi.waitFor(() => expect(store.sync()).toBe('synced'));
+    expect(store.days()['2026-12-07'].weight).toBe(104.2);
+    expect(JSON.parse(localStorage.getItem('tracker-days-v1')!)['2026-12-07'].weight).toBe(104.2);
+  });
+
+  it('pushes unsynced local edits before pulling, so the server cannot overwrite them', async () => {
+    const local = { ...emptyDay('2026-12-08'), weight: 103.9 };
+    const { store, http } = setup({ '2026-12-08': local }, { '2026-12-08': 1 });
+
+    const put = await expectReq(http, 'PUT', `${API}/api/days/2026-12-08`);
+    expect(put.request.body.weight).toBe(103.9);
+    put.flush(local);
+
+    const get = await expectReq(http, 'GET', `${API}/api/days`);
+    get.flush([local]);
+    await vi.waitFor(() => expect(store.sync()).toBe('synced'));
+    expect(store.pending()).toBe(0);
+    expect(JSON.parse(localStorage.getItem('tracker-dirty-v1')!)).toEqual({});
+  });
+
+  it('keeps edits queued when offline and marks local-only days for upload', async () => {
+    const onlyHere = { ...emptyDay('2026-12-09'), tennis: true };
+    const { store, http } = setup({ '2026-12-09': onlyHere });
+
+    (await expectReq(http, 'GET', `${API}/api/days`)).flush([]);
+    // the server didn't have this day, so it is pushed
+    const put = await expectReq(http, 'PUT', `${API}/api/days/2026-12-09`);
+    put.error(new ProgressEvent('error'), { status: 0 });
+
+    await vi.waitFor(() => expect(store.sync()).toBe('offline'));
+    expect(store.pending()).toBe(1);
+    expect(store.days()['2026-12-09'].tennis).toBe(true);
+  });
+
+  it('reports a rejected token', async () => {
+    const { store, http } = setup();
+    (await expectReq(http, 'GET', `${API}/api/days`)).flush(null, { status: 401, statusText: 'Unauthorized' });
+    await vi.waitFor(() => expect(store.sync()).toBe('unauthorized'));
+  });
+
+  it('imports a backup file and queues the days', async () => {
+    const { store, http } = setup();
+    (await expectReq(http, 'GET', `${API}/api/days`)).flush([]);
+    await vi.waitFor(() => expect(store.sync()).toBe('synced'));
+
+    const n = store.importDays({ days: { '2026-12-10': { date: '2026-12-10', weight: 103 }, junk: { date: 'x' } } });
+    expect(n).toBe(1);
+    expect(store.pending()).toBe(1);
+    (await expectReq(http, 'PUT', `${API}/api/days/2026-12-10`)).flush({});
+    await vi.waitFor(() => expect(store.pending()).toBe(0));
+  });
+});
