@@ -3,6 +3,7 @@ import { todayStr } from '../../core/dates';
 import { AuthService } from '../../core/auth.service';
 import { SettingsService } from '../../core/settings.service';
 import { Split, SPLITS } from '../../core/splits';
+import { Theme, ThemeService } from '../../core/theme.service';
 import { TrackerStore } from '../../core/tracker.store';
 
 @Component({
@@ -35,6 +36,16 @@ import { TrackerStore } from '../../core/tracker.store';
         Days you've already logged keep the split they were logged with. Exercise history ("Last
         time") carries over between splits for exercises they share.
       </p>
+    </section>
+
+    <section class="card">
+      <h2><span>Appearance</span></h2>
+      <div class="seg" role="group" aria-label="Appearance">
+        @for (t of themes; track t.id) {
+          <button type="button" [attr.aria-pressed]="theme.theme() === t.id" (click)="theme.set(t.id)">{{ t.label }}</button>
+        }
+      </div>
+      <p class="note mt10">System follows your phone's light or dark setting.</p>
     </section>
 
     <section class="card">
@@ -92,6 +103,12 @@ export class Settings {
   protected readonly auth = inject(AuthService);
   protected readonly settings = inject(SettingsService);
   protected readonly store = inject(TrackerStore);
+  protected readonly theme = inject(ThemeService);
+  protected readonly themes: { id: Theme; label: string }[] = [
+    { id: 'system', label: 'System' },
+    { id: 'light', label: 'Light' },
+    { id: 'dark', label: 'Dark' },
+  ];
   protected readonly splits = SPLITS;
   protected readonly workoutNames = (s: Split) => s.workouts.map((w) => w.name).join(' → ');
   protected readonly message = signal<{ text: string; error?: boolean } | null>(null);

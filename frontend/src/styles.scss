@@ -14,20 +14,27 @@
   --body: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
   color-scheme: light;
 }
+/* Dark palette: follows the system unless Settings → Appearance sets data-theme on <html>. */
+@mixin dark {
+  --bg: #0e1218;
+  --surface: #171d26;
+  --line: #2a3240;
+  --fg: #e8edf4;
+  --muted: #93a0b2;
+  --accent: #6f9bff;
+  --accent-soft: #1c2a47;
+  --clay: #ee8a63;
+  --good: #4cc98a;
+  --warn: #e2b04f;
+  color-scheme: dark;
+}
 @media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #0e1218;
-    --surface: #171d26;
-    --line: #2a3240;
-    --fg: #e8edf4;
-    --muted: #93a0b2;
-    --accent: #6f9bff;
-    --accent-soft: #1c2a47;
-    --clay: #ee8a63;
-    --good: #4cc98a;
-    --warn: #e2b04f;
-    color-scheme: dark;
+  :root:not([data-theme='light']) {
+    @include dark;
   }
+}
+:root[data-theme='dark'] {
+  @include dark;
 }
 
 * {
