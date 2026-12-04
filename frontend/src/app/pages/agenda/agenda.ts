@@ -114,7 +114,13 @@ const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
         }
         @if (s.workout; as w) {
           <div class="ag-row">
-            <i class="dot lift"></i><b>Workout</b><span>{{ w.title }}</span>
+            <i class="dot lift"></i><b>Workout</b>
+            <span
+              >{{ w.title }}
+              @if (w.time) {
+                <span class="muted"> · {{ w.time }}</span>
+              }
+            </span>
           </div>
           <ul class="ag-ex">
             @for (x of w.exercises; track x.name) {

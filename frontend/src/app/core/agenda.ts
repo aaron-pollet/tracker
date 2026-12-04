@@ -1,6 +1,6 @@
 import { addDays, fromStr, toStr } from './dates';
 import { Day } from './day.model';
-import { filled, totals, workoutDone } from './day-math';
+import { duration, filled, timeOfDay, totals, workoutDone } from './day-math';
 import { baseId, EXERCISE_NAMES, ExtraExercise, workoutKey } from './exercises';
 import { findSplit, findWorkout, SPLITS } from './splits';
 
@@ -21,7 +21,12 @@ export interface DaySummary {
   date: string;
   weight: number | null;
   food: { kcal: number; p: number; c: number; f: number; items: number } | null;
-  workout: { title: string; exercises: { name: string; sets: string }[] } | null;
+  workout: {
+    title: string;
+    /** e.g. "56 min (17:02–17:58)", when the timer was used. */
+    time: string | null;
+    exercises: { name: string; sets: string }[];
+  } | null;
   tennis: boolean;
 }
 
@@ -56,11 +61,15 @@ export function summarize(day: Day, extras: Record<string, ExtraExercise[]>): Da
   const t = totals(day.foods);
   let workout: DaySummary['workout'] = null;
   if (day.workout && workoutDone(day)) {
-    const { split, type, sets } = day.workout;
+    const { split, type, sets, startedAt, finishedAt } = day.workout;
     const splitDef = SPLITS.find((s) => s.id === split);
     const name = (splitDef && findWorkout(splitDef, type)?.name) ?? type;
     workout = {
       title: splitDef ? `${splitDef.name} · ${name}` : name,
+      time:
+        startedAt && finishedAt
+          ? `${duration(Date.parse(finishedAt) - Date.parse(startedAt))} (${timeOfDay(startedAt)}–${timeOfDay(finishedAt)})`
+          : null,
       exercises: Object.entries(sets)
         .filter(([, list]) => list.some(filled))
         .map(([id, list]) => ({

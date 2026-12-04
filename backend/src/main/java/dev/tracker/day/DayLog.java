@@ -31,6 +31,12 @@ public class DayLog {
     @Column(name = "workout_type")
     private String workoutType;
 
+    @Column(name = "workout_started_at")
+    private Instant workoutStartedAt;
+
+    @Column(name = "workout_finished_at")
+    private Instant workoutFinishedAt;
+
     @Column(name = "updated_at", nullable = false)
     private Instant updatedAt;
 
@@ -58,6 +64,10 @@ public class DayLog {
     public void setWorkoutSplit(String workoutSplit) { this.workoutSplit = workoutSplit; }
     public String getWorkoutType() { return workoutType; }
     public void setWorkoutType(String workoutType) { this.workoutType = workoutType; }
+    public Instant getWorkoutStartedAt() { return workoutStartedAt; }
+    public void setWorkoutStartedAt(Instant workoutStartedAt) { this.workoutStartedAt = workoutStartedAt; }
+    public Instant getWorkoutFinishedAt() { return workoutFinishedAt; }
+    public void setWorkoutFinishedAt(Instant workoutFinishedAt) { this.workoutFinishedAt = workoutFinishedAt; }
     public Instant getUpdatedAt() { return updatedAt; }
     public void setUpdatedAt(Instant updatedAt) { this.updatedAt = updatedAt; }
     public List<FoodEntry> getFoods() { return foods; }

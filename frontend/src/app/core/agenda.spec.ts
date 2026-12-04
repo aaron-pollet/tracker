@@ -30,6 +30,8 @@ describe('agenda', () => {
       workout: {
         split: 'warrior-1',
         type: 'C',
+        startedAt: '2026-12-11T17:02:00Z',
+        finishedAt: '2026-12-11T17:58:30Z',
         sets: {
           bbohp: [
             { kg: 50, reps: 7 },
@@ -50,6 +52,7 @@ describe('agenda', () => {
     expect(s.food).toEqual({ kcal: 480, p: 87, c: 8, f: 9, items: 2 });
     expect(s.tennis).toBe(true);
     expect(s.workout!.title).toBe('Warrior Shredding: Phase One · Workout C (Fri)');
+    expect(s.workout!.time).toMatch(/^57 min \(\d\d:02–\d\d:58\)$/);
     expect(s.workout!.exercises).toEqual([
       { name: 'Standing barbell press', sets: '50kg×7, 45kg×8' },
       { name: 'Machine row', sets: '60kg×10' },

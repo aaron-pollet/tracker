@@ -175,6 +175,30 @@ class DayApiTests {
     }
 
     @Test
+    void keepsTheWorkoutTimer() throws Exception {
+        String body = day("2026-12-09", "",
+                """
+                {"split":"warrior-1","type":"C","sets":{"bbohp":[{"kg":50,"reps":7}]},
+                 "startedAt":"2026-12-09T17:02:00Z","finishedAt":"2026-12-09T17:58:30Z"}""");
+        mvc.perform(authed(put("/api/days/2026-12-09")).contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isOk());
+        mvc.perform(authed(get("/api/days/2026-12-09")))
+                .andExpect(jsonPath("$.workout.startedAt").value("2026-12-09T17:02:00Z"))
+                .andExpect(jsonPath("$.workout.finishedAt").value("2026-12-09T17:58:30Z"));
+
+        // A finish before the start is dropped; a workout without a timer has neither.
+        String backwards = day("2026-12-10", "",
+                """
+                {"split":"warrior-1","type":"A","sets":{},"startedAt":"2026-12-10T18:00:00Z","finishedAt":"2026-12-10T17:00:00Z"}""");
+        mvc.perform(authed(put("/api/days/2026-12-10")).contentType(MediaType.APPLICATION_JSON).content(backwards))
+                .andExpect(jsonPath("$.workout.startedAt").value("2026-12-10T18:00:00Z"))
+                .andExpect(jsonPath("$.workout.finishedAt").doesNotExist());
+        mvc.perform(authed(put("/api/days/2026-12-11")).contentType(MediaType.APPLICATION_JSON)
+                        .content(day("2026-12-11", "", "{\"split\":\"gzclp\",\"type\":\"d1\",\"sets\":{}}")))
+                .andExpect(jsonPath("$.workout.startedAt").doesNotExist());
+    }
+
+    @Test
     void healthIsPublic() throws Exception {
         mvc.perform(get("/actuator/health")).andExpect(status().isOk());
     }

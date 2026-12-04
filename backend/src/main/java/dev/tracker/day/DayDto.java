@@ -10,6 +10,7 @@ import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.PositiveOrZero;
 import jakarta.validation.constraints.Size;
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
@@ -36,10 +37,17 @@ public record DayDto(
     /** Split and workout ids are defined by the frontend; the API only checks their shape. */
     public static final String ID = "[A-Za-z0-9-]{1,40}";
 
+    /** startedAt / finishedAt come from the workout timer; either may be null. */
     public record Workout(
             @NotNull @Pattern(regexp = ID) String split,
             @NotNull @Pattern(regexp = ID) String type,
-            @NotNull @Size(max = 30) Map<@Pattern(regexp = ID) String, @Size(max = 20) List<@Valid SetEntry>> sets) {
+            @NotNull @Size(max = 30) Map<@Pattern(regexp = ID) String, @Size(max = 20) List<@Valid SetEntry>> sets,
+            Instant startedAt,
+            Instant finishedAt) {
+
+        public Workout(String split, String type, Map<String, List<SetEntry>> sets) {
+            this(split, type, sets, null, null);
+        }
     }
 
     public record SetEntry(

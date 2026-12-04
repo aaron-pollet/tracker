@@ -43,6 +43,8 @@ Splits are defined in code in `frontend/src/app/core/splits.ts`; pick the active
 - To add a split, add an entry to `SPLITS`. The tests in `core.spec.ts` check ids are unique and well-formed and that every exercise can be swapped.
 - **+ Set** adds extra set rows (up to 20), e.g. for GZCLP's 6×2 and 10×1 stages.
 - **Extra exercises.** You can add exercises to a split's workout (from the catalog, or any name you type) with their own sets and reps. They appear in a separate dashed "Extra exercises" card, each marked **Extra**, every time you do that workout, until you remove them. Removing one keeps its past logs. Synced through `GET/PUT /api/extras` (table `workout_extra`), keyed `split/workout`; a typed name gets a stable id `c-<slug>`.
+  Adding one has a search box: type part of a name (accents and case are ignored) to filter the catalog, grouped by movement; if nothing fits, **+ Add "…" as your own exercise** adds what you typed.
+- **Workout timer.** **Start workout** starts a clock on the Train tab; **Finish workout** stops it and shows the duration (e.g. "Finished in 56:12 · 17:02–17:58"), with **Resume** if you tapped it too early. Finishing within 20 seconds of starting asks whether to cancel the workout instead (this removes that day's workout and its sets), finish anyway, or keep going. The times are stored on the day (`day_log.workout_started_at` / `workout_finished_at`, migration V4) and shown in the Log.
 
 ## Log (agenda)
 

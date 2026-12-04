@@ -20,6 +20,9 @@ export interface Workout {
   /** Workout id within the split. */
   type: string;
   sets: Record<string, SetEntry[]>;
+  /** Workout timer (ISO times); null until started / finished. */
+  startedAt?: string | null;
+  finishedAt?: string | null;
 }
 
 export interface Day {
@@ -32,14 +35,21 @@ export interface Day {
 
 export type Days = Record<string, Day>;
 
-export const emptyDay = (date: string): Day => ({ date, weight: null, tennis: false, foods: [], workout: null });
+export const emptyDay = (date: string): Day => ({
+  date,
+  weight: null,
+  tennis: false,
+  foods: [],
+  workout: null,
+});
 
 const ID = /^[A-Za-z0-9-]{1,40}$/;
 const n = (v: unknown) => {
   const x = typeof v === 'number' ? v : parseFloat(String(v ?? '').replace(',', '.'));
   return Number.isFinite(x) ? x : 0;
 };
-const nOrNull = (v: unknown) => (v === null || v === undefined || v === '' ? null : Number.isFinite(n(v)) ? n(v) : null);
+const nOrNull = (v: unknown) =>
+  v === null || v === undefined || v === '' ? null : Number.isFinite(n(v)) ? n(v) : null;
 
 /** Coerces anything day-shaped (server response, localStorage, imported file) into a valid Day. */
 export function normalizeDay(raw: unknown, date?: string): Day | null {
@@ -62,13 +72,30 @@ export function normalizeDay(raw: unknown, date?: string): Day | null {
   if (w && ID.test(String(w.type ?? ''))) {
     const sets: Record<string, SetEntry[]> = {};
     for (const [id, list] of Object.entries(w.sets ?? {})) {
-      if (Array.isArray(list)) sets[id] = list.map((s: any) => ({ kg: nOrNull(s?.kg), reps: nOrNull(s?.reps) }));
+      if (Array.isArray(list))
+        sets[id] = list.map((s: any) => ({ kg: nOrNull(s?.kg), reps: nOrNull(s?.reps) }));
     }
     // Days logged before splits existed carry only "A"/"B": those belong to the full-body split.
     const split = ID.test(String(w.split ?? '')) ? String(w.split) : DEFAULT_SPLIT;
-    workout = { split, type: String(w.type), sets };
+    const time = (v: unknown) =>
+      typeof v === 'string' && !Number.isNaN(Date.parse(v)) ? new Date(v).toISOString() : null;
+    const startedAt = time(w.startedAt);
+    const finishedAt = startedAt && time(w.finishedAt);
+    workout = {
+      split,
+      type: String(w.type),
+      sets,
+      startedAt,
+      finishedAt: finishedAt && finishedAt >= startedAt ? finishedAt : null,
+    };
   }
-  return { date: d, weight: weight && weight > 30 && weight < 300 ? weight : null, tennis: !!r['tennis'], foods, workout };
+  return {
+    date: d,
+    weight: weight && weight > 30 && weight < 300 ? weight : null,
+    tennis: !!r['tennis'],
+    foods,
+    workout,
+  };
 }
 
 export const hasData = (d: Day | undefined) =>

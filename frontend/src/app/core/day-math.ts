@@ -100,3 +100,24 @@ export function recentFoods(days: Days): Food[] {
 }
 
 export const r0 = (n: number) => Math.round(n).toLocaleString('en-GB');
+
+/** Elapsed time as m:ss, or h:mm:ss from an hour. */
+export function clock(ms: number): string {
+  const t = Math.max(0, Math.floor(ms / 1000));
+  const h = Math.floor(t / 3600);
+  const m = Math.floor((t % 3600) / 60);
+  const sec = String(t % 60).padStart(2, '0');
+  return h ? `${h}:${String(m).padStart(2, '0')}:${sec}` : `${m}:${sec}`;
+}
+
+/** A length of time in words: "45 min", "1 h 05 min". */
+export function duration(ms: number): string {
+  const min = Math.max(0, Math.round(ms / 60000));
+  return min < 60
+    ? `${min} min`
+    : `${Math.floor(min / 60)} h ${String(min % 60).padStart(2, '0')} min`;
+}
+
+/** "17:02" in local time. */
+export const timeOfDay = (iso: string) =>
+  new Date(iso).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });

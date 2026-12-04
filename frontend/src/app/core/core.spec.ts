@@ -1,7 +1,9 @@
 import { addDays, diffDays, fromStr, toStr } from './dates';
 import {
   avgWeight,
+  clock,
   defaultOption,
+  duration,
   lastSets,
   recentFoods,
   suggestWorkout,
@@ -273,7 +275,13 @@ describe('normalizeDay', () => {
       weight: 104.6,
       tennis: false,
       foods: [{ name: 'Food', kcal: 150, p: 0, c: 0, f: 0 }],
-      workout: { split: 'fullbody', type: 'A', sets: { squat: [{ kg: 80, reps: null }] } },
+      workout: {
+        split: 'fullbody',
+        type: 'A',
+        sets: { squat: [{ kg: 80, reps: null }] },
+        startedAt: null,
+        finishedAt: null,
+      },
     });
   });
 
@@ -287,7 +295,24 @@ describe('normalizeDay', () => {
       split: 'apollonian',
       type: 'lower',
       sets: {},
+      startedAt: null,
+      finishedAt: null,
     });
+  });
+
+  it('keeps the workout timer, dropping a finish before the start', () => {
+    const w = (startedAt: unknown, finishedAt: unknown) =>
+      normalizeDay({
+        date: '2026-12-07',
+        workout: { split: 'gzclp', type: 'd1', sets: {}, startedAt, finishedAt },
+      })?.workout;
+    expect(w('2026-12-07T17:02:00Z', '2026-12-07T17:58:30Z')).toMatchObject({
+      startedAt: '2026-12-07T17:02:00.000Z',
+      finishedAt: '2026-12-07T17:58:30.000Z',
+    });
+    expect(w('2026-12-07T18:00:00Z', '2026-12-07T17:00:00Z')).toMatchObject({ finishedAt: null });
+    expect(w(null, '2026-12-07T17:00:00Z')).toMatchObject({ startedAt: null, finishedAt: null });
+    expect(w('not a time', null)).toMatchObject({ startedAt: null });
   });
 
   it('rejects bad dates and drops invalid workouts and weights', () => {
@@ -303,5 +328,15 @@ describe('normalizeDay', () => {
   it('knows when a day has data', () => {
     expect(hasData(emptyDay('2026-12-07'))).toBe(false);
     expect(hasData(day('2026-12-07', { tennis: true }))).toBe(true);
+  });
+});
+
+describe('time formatting', () => {
+  it('shows the running clock and a duration', () => {
+    expect(clock(0)).toBe('0:00');
+    expect(clock(65_400)).toBe('1:05');
+    expect(clock(3_725_000)).toBe('1:02:05');
+    expect(duration(56.5 * 60_000)).toBe('57 min');
+    expect(duration(65 * 60_000)).toBe('1 h 05 min');
   });
 });

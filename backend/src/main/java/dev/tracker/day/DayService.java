@@ -53,9 +53,16 @@ public class DayService {
         if (dto.workout() == null) {
             day.setWorkoutSplit(null);
             day.setWorkoutType(null);
+            day.setWorkoutStartedAt(null);
+            day.setWorkoutFinishedAt(null);
         } else {
             day.setWorkoutSplit(dto.workout().split());
             day.setWorkoutType(dto.workout().type());
+            Instant started = dto.workout().startedAt();
+            Instant finished = dto.workout().finishedAt();
+            // A finish only makes sense after a start.
+            day.setWorkoutStartedAt(started);
+            day.setWorkoutFinishedAt(started != null && finished != null && !finished.isBefore(started) ? finished : null);
             dto.workout().sets().forEach((exerciseId, entries) -> {
                 for (int i = 0; i < entries.size(); i++) {
                     DayDto.SetEntry s = entries.get(i);
@@ -93,7 +100,8 @@ public class DayService {
                 }
                 list.add(new DayDto.SetEntry(s.getKg(), s.getReps()));
             }
-            workout = new DayDto.Workout(d.getWorkoutSplit(), d.getWorkoutType(), sets);
+            workout = new DayDto.Workout(d.getWorkoutSplit(), d.getWorkoutType(), sets,
+                    d.getWorkoutStartedAt(), d.getWorkoutFinishedAt());
         }
         return new DayDto(d.getDate(), d.getWeight(), d.isTennis(), foods, workout);
     }

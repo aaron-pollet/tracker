@@ -2,6 +2,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  DestroyRef,
   inject,
   linkedSignal,
   signal,
@@ -9,6 +10,7 @@ import {
 import { NgTemplateOutlet } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { fmtShort } from '../../core/dates';
+import { clock, timeOfDay } from '../../core/day-math';
 import { SetEntry } from '../../core/day.model';
 import { defaultOption, filled, lastSets, suggestWorkout, workoutDone } from '../../core/day-math';
 import {
@@ -63,6 +65,60 @@ import { TrackerStore } from '../../core/tracker.store';
       </p>
     </section>
 
+    <section class="card timer-card">
+      @switch (timer().state) {
+        @case ('idle') {
+          <div class="timer">
+            <button class="btn" type="button" (click)="startWorkout()">Start workout</button>
+            <span class="note">Starts the timer for {{ workout().name }}.</span>
+          </div>
+        }
+        @case ('running') {
+          <div class="timer">
+            <span class="clock num" role="timer" aria-label="Workout time">{{
+              timer().clock
+            }}</span>
+            <span class="note grow">since {{ timer().from }}</span>
+            <button class="btn" type="button" (click)="finishWorkout()">Finish workout</button>
+          </div>
+        }
+        @case ('done') {
+          <div class="timer">
+            <span class="grow">
+              <b>✓ Finished</b> in <span class="num">{{ timer().clock }}</span>
+              <span class="note"> · {{ timer().from }}–{{ timer().to }}</span>
+            </span>
+            <button class="btn ghost small" type="button" (click)="resumeWorkout()">Resume</button>
+          </div>
+        }
+      }
+      @if (confirmCancel()) {
+        <div class="cancel-q" role="alertdialog" aria-labelledby="cancelQ">
+          <p id="cancelQ" class="m0">
+            <b
+              >You started this workout {{ timer().seconds }} second{{
+                timer().seconds === 1 ? '' : 's'
+              }}
+              ago.</b
+            >
+            Do you want to cancel it?
+            @if (done()) {
+              The sets you logged today are removed.
+            }
+          </p>
+          <div class="row flow">
+            <button class="btn danger" type="button" (click)="cancelWorkout()">
+              Cancel workout
+            </button>
+            <button class="btn ghost" type="button" (click)="finishAnyway()">Finish anyway</button>
+            <button class="btn ghost" type="button" (click)="confirmCancel.set(false)">
+              Keep going
+            </button>
+          </div>
+        </div>
+      }
+    </section>
+
     @for (block of blocks(); track $index; let b = $index) {
       <section class="card">
         @if (blocks().length > 1) {
@@ -84,38 +140,55 @@ import { TrackerStore } from '../../core/tracker.store';
       }
       @if (adding()) {
         <form class="stack add-ex" (submit)="addExtra($event)">
-          <label class="f" for="exPick"
+          <label class="f" for="exSearch"
             >Exercise
-            <select
+            <input
               class="in"
-              id="exPick"
-              name="exercise"
-              required
-              (change)="picked.set($any($event.target).value)"
-            >
-              <option value="" selected disabled>Choose an exercise…</option>
-              @for (g of addGroups(); track g.label) {
-                <optgroup [label]="g.label">
-                  @for (x of g.items; track x.id) {
-                    <option [value]="x.id">{{ x.name }}</option>
-                  }
-                </optgroup>
-              }
-              <option value="custom">Something else (type a name)</option>
-            </select>
+              id="exSearch"
+              type="search"
+              autocomplete="off"
+              enterkeyhint="search"
+              placeholder="Search, e.g. row, curl, calf"
+              [value]="query()"
+              (input)="query.set($any($event.target).value)"
+              (keydown.enter)="$event.preventDefault()"
+            />
           </label>
-          @if (picked() === 'custom') {
-            <label class="f" for="exName"
-              >Name
-              <input
-                class="in"
-                id="exName"
-                name="name"
-                maxlength="60"
-                required
-                placeholder="e.g. Landmine row"
-              />
-            </label>
+          <div class="ex-results" role="listbox" aria-label="Exercises">
+            @for (g of results(); track g.label) {
+              <div class="ex-group" role="presentation">{{ g.label }}</div>
+              @for (x of g.items; track x.id) {
+                <button
+                  type="button"
+                  role="option"
+                  class="ex-result"
+                  [class.on]="picked() === x.id"
+                  [attr.aria-selected]="picked() === x.id"
+                  (click)="picked.set(x.id)"
+                >
+                  {{ x.name }}
+                </button>
+              }
+            } @empty {
+              <p class="note m0 ex-none">Nothing in the list matches "{{ query().trim() }}".</p>
+            }
+            @if (query().trim()) {
+              <button
+                type="button"
+                role="option"
+                class="ex-result custom"
+                [class.on]="picked() === 'custom'"
+                [attr.aria-selected]="picked() === 'custom'"
+                (click)="picked.set('custom')"
+              >
+                + Add "{{ query().trim() }}" as your own exercise
+              </button>
+            }
+          </div>
+          @if (pickedName(); as n) {
+            <p class="note m0">
+              Selected: <b>{{ n }}</b>
+            </p>
           }
           <div class="row">
             <label class="f grow" for="exSets"
@@ -297,6 +370,40 @@ export class Train {
     computation: () => ({}),
   });
 
+  /** Ticks every second, for the running clock. */
+  private readonly now = signal(Date.now());
+
+  constructor() {
+    const t = setInterval(() => this.now.set(Date.now()), 1000);
+    inject(DestroyRef).onDestroy(() => clearInterval(t));
+  }
+
+  /** The day's workout, if it's the one on screen. */
+  private readonly shown = computed(() => {
+    const w = this.d().workout;
+    return w && w.split === this.split().id && w.type === this.workout().id ? w : null;
+  });
+
+  protected readonly timer = computed(() => {
+    const w = this.shown();
+    if (!w?.startedAt) return { state: 'idle' as const, clock: '', from: '', to: '', seconds: 0 };
+    const start = Date.parse(w.startedAt);
+    const end = w.finishedAt ? Date.parse(w.finishedAt) : this.now();
+    return {
+      state: w.finishedAt ? ('done' as const) : ('running' as const),
+      clock: clock(end - start),
+      from: timeOfDay(w.startedAt),
+      to: w.finishedAt ? timeOfDay(w.finishedAt) : '',
+      seconds: Math.max(0, Math.floor((end - start) / 1000)),
+    };
+  });
+
+  /** Shown when Finish is tapped within 20 seconds of starting. */
+  protected readonly confirmCancel = linkedSignal<string, boolean>({
+    source: () => `${this.store.cur()}|${this.workout().id}`,
+    computation: () => false,
+  });
+
   /** The note being edited (its key), if any. */
   protected readonly editing = signal<string | null>(null);
 
@@ -396,6 +503,28 @@ export class Train {
     computation: () => false,
   });
   protected readonly picked = signal('');
+  protected readonly query = signal('');
+
+  /** The catalog filtered by the search: every word must appear in the name or the group. */
+  protected readonly results = computed(() => {
+    const words = fold(this.query()).split(/\s+/).filter(Boolean);
+    if (!words.length) return this.addGroups();
+    return this.addGroups()
+      .map((g) => ({
+        label: g.label,
+        items: g.items.filter((x) => {
+          const hay = fold(`${x.name} ${g.label}`);
+          return words.every((w) => hay.includes(w));
+        }),
+      }))
+      .filter((g) => g.items.length);
+  });
+
+  protected readonly pickedName = computed(() => {
+    const p = this.picked();
+    if (p === 'custom') return this.query().trim();
+    return p ? (EXERCISE_NAMES[p] ?? '') : '';
+  });
   protected readonly addError = signal<string | null>(null);
 
   /** The catalog, minus exercises already in this workout (program, current swaps, extras). */
@@ -421,6 +550,7 @@ export class Train {
 
   startAdding() {
     this.picked.set('');
+    this.query.set('');
     this.addError.set(null);
     this.adding.set(true);
   }
@@ -429,13 +559,15 @@ export class Train {
     e.preventDefault();
     const form = new FormData(e.target as HTMLFormElement);
     const field = (n: string) => String(form.get(n) ?? '').trim();
-    const choice = field('exercise');
+    const choice = this.picked();
     const custom = choice === 'custom';
-    const name = custom ? field('name') : (EXERCISE_NAMES[choice] ?? '');
+    const name = custom ? this.query().trim().slice(0, 60) : (EXERCISE_NAMES[choice] ?? '');
     const id = custom ? customExerciseId(name) : choice;
     if (!id || !name) {
       this.addError.set(
-        custom ? 'Give the exercise a name with letters or numbers.' : 'Choose an exercise.',
+        custom
+          ? 'Give the exercise a name with letters or numbers.'
+          : 'Search and tap an exercise first.',
       );
       return;
     }
@@ -471,6 +603,60 @@ export class Train {
     this.store.removeExtra(this.split().id, this.workout().id, s.opt.id);
   }
 
+  /* ---------- workout timer ---------- */
+
+  startWorkout() {
+    const split = this.split().id;
+    const type = this.workout().id;
+    const w = this.d().workout;
+    const other = !!w && (w.split !== split || w.type !== type);
+    if (
+      other &&
+      workoutDone(this.d()) &&
+      !confirm(
+        `Another workout is already logged on this day. Start ${this.workout().name} instead? Its sets are removed.`,
+      )
+    ) {
+      return;
+    }
+    this.store.update(this.store.cur(), (d) => {
+      if (!d.workout || d.workout.split !== split || d.workout.type !== type) {
+        d.workout = { split, type, sets: {} };
+      }
+      d.workout.startedAt = new Date().toISOString();
+      d.workout.finishedAt = null;
+    });
+    this.pick.set(type);
+  }
+
+  finishWorkout() {
+    if (this.timer().seconds < 20) {
+      this.confirmCancel.set(true);
+      return;
+    }
+    this.finishAnyway();
+  }
+
+  finishAnyway() {
+    this.confirmCancel.set(false);
+    this.store.update(this.store.cur(), (d) => {
+      if (d.workout?.startedAt) d.workout.finishedAt = new Date().toISOString();
+    });
+  }
+
+  /** Throws the workout away: the timer and anything logged for it today. */
+  cancelWorkout() {
+    this.confirmCancel.set(false);
+    this.pick.set(this.workout().id);
+    this.store.update(this.store.cur(), (d) => (d.workout = null));
+  }
+
+  resumeWorkout() {
+    this.store.update(this.store.cur(), (d) => {
+      if (d.workout) d.workout.finishedAt = null;
+    });
+  }
+
   choose(slotId: string, optionId: string) {
     this.choices.update((c) => ({ ...c, [slotId]: optionId }));
   }
@@ -493,8 +679,16 @@ export class Train {
     const type = this.workout().id;
     const v = raw === '' ? null : parseFloat(raw.replace(',', '.'));
     this.store.update(this.store.cur(), (d) => {
-      if (!d.workout || d.workout.split !== split || d.workout.type !== type)
-        d.workout = { split, type, sets: {} };
+      if (!d.workout || d.workout.split !== split || d.workout.type !== type) {
+        // A running timer stays with the day when you switch workouts.
+        d.workout = {
+          split,
+          type,
+          sets: {},
+          startedAt: d.workout?.startedAt ?? null,
+          finishedAt: d.workout?.finishedAt ?? null,
+        };
+      }
       for (const id of slotIds) if (id !== exId) delete d.workout.sets[id];
       const arr = (d.workout.sets[exId] ??= []);
       while (arr.length <= i) arr.push({ kg: null, reps: null });
@@ -507,3 +701,11 @@ export class Train {
     this.pick.set(null);
   }
 }
+
+/** Lower-case, without accents or punctuation, for searching. */
+const fold = (s: string) =>
+  s
+    .toLowerCase()
+    .normalize('NFKD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-z0-9 ]+/g, ' ');
