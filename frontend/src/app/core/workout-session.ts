@@ -87,13 +87,6 @@ export function enterSet(
   sets[index][field] = value;
 }
 
-/** Parses a typed number ("72,5" too); empty or invalid input is null. */
-export function parseEntry(raw: string): number | null {
-  if (raw.trim() === '') return null;
-  const v = parseFloat(raw.replace(',', '.'));
-  return Number.isFinite(v) ? v : null;
-}
-
 export function removeExerciseSets(d: Day, exerciseId: string) {
   if (d.workout) delete d.workout.sets[exerciseId];
 }

@@ -43,6 +43,14 @@ export const emptyDay = (date: string): Day => ({
   workout: null,
 });
 
+/** Body weights outside this range (kg) are typos, not weigh-ins. */
+export const WEIGHT_MIN = 30;
+export const WEIGHT_MAX = 300;
+
+/** A weigh-in rounded to 0.1 kg, or null when it's out of range. */
+export const toWeight = (kg: number | null): number | null =>
+  kg != null && kg > WEIGHT_MIN && kg < WEIGHT_MAX ? Math.round(kg * 10) / 10 : null;
+
 const ID = /^[A-Za-z0-9-]{1,40}$/;
 const n = (v: unknown) => {
   const x = typeof v === 'number' ? v : parseFloat(String(v ?? '').replace(',', '.'));
@@ -91,7 +99,7 @@ export function normalizeDay(raw: unknown, date?: string): Day | null {
   }
   return {
     date: d,
-    weight: weight && weight > 30 && weight < 300 ? weight : null,
+    weight: toWeight(weight),
     tennis: !!r['tennis'],
     foods,
     workout,

@@ -1,6 +1,9 @@
-import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, linkedSignal } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { fmtShort } from '../../core/dates';
 import { avgWeight, r0, suggestWorkout, totals, workoutDone } from '../../core/day-math';
+import { toWeight, WEIGHT_MAX, WEIGHT_MIN } from '../../core/day.model';
+import { parseDecimal } from '../../core/numbers';
 import { MACROS, PROTEIN_FLOOR, targetFor } from '../../core/plan';
 import { findSplit, findWorkout } from '../../core/splits';
 import { TrackerStore } from '../../core/tracker.store';
@@ -38,20 +41,29 @@ import { Meter } from '../../shared/meter';
           <span>plan: {{ t().expected.toFixed(1) }} kg</span>
         }
       </h2>
-      <label class="f" for="wIn"
-        >Weight (kg)
-        <input
-          class="in num"
-          id="wIn"
-          type="number"
+      <form class="weigh" (submit)="saveWeight($event, wIn.value)">
+        <label class="f" for="wIn"
+          >{{ store.isToday() ? "Today's weight" : 'Weight on ' + fmtShort(store.cur()) }} (kg)
+          <input
+            #wIn
+            class="in num"
+            id="wIn"
+          type="text"
           inputmode="decimal"
-          step="0.1"
-          min="40"
-          max="250"
-          placeholder="e.g. 104.6"
+          autocomplete="off"
+          placeholder="e.g. 104,6"
           [value]="d().weight ?? ''"
           (change)="setWeight($any($event.target).value)"
-      /></label>
+          [attr.aria-invalid]="!!weightError()"
+          aria-describedby="wErr"
+        /></label>
+        <button class="btn" type="submit">{{ d().weight == null ? 'Save' : 'Update' }}</button>
+      </form>
+      @if (weightError(); as err) {
+        <p id="wErr" class="note bad mt8" role="alert">{{ err }}</p>
+      } @else if (d().weight != null) {
+        <p class="note good mt8" role="status">✓ {{ d().weight }} kg saved</p>
+      }
       <p class="note mt10">
         @if (avg(); as a) {
           7-day average <b class="num avg" [class]="avgClass()">{{ a.toFixed(1) }} kg</b>
@@ -98,6 +110,7 @@ import { Meter } from '../../shared/meter';
 export class Today {
   private readonly store = inject(TrackerStore);
   protected readonly r0 = r0;
+  protected readonly fmtShort = fmtShort;
   protected readonly abs = Math.abs;
   protected readonly proteinFloor = PROTEIN_FLOOR;
 
@@ -129,9 +142,29 @@ export class Today {
     return 'num avg ' + (diff <= 0.5 ? 'good' : diff <= 1.5 ? 'warn' : 'bad');
   });
 
-  setWeight(v: string) {
-    const w = parseFloat(String(v).replace(',', '.'));
-    this.store.update(this.store.cur(), (d) => (d.weight = w > 30 && w < 300 ? Math.round(w * 10) / 10 : null));
+  /** Why the typed weight wasn't saved; reset when the day changes. */
+  protected readonly weightError = linkedSignal<string, string | null>({
+    source: this.store.cur,
+    computation: () => null,
+  });
+
+  saveWeight(e: Event, raw: string) {
+    e.preventDefault();
+    this.setWeight(raw);
+  }
+
+  /** Saves the typed weight; empty clears it. Anything else that isn't a plausible weight is not saved. */
+  setWeight(raw: string) {
+    const typed = raw.trim();
+    const weight = toWeight(parseDecimal(typed));
+    if (typed && weight == null) {
+      this.weightError.set(
+        `Not saved: enter your weight in kg between ${WEIGHT_MIN} and ${WEIGHT_MAX}, e.g. 104,6.`,
+      );
+      return;
+    }
+    this.weightError.set(null);
+    this.store.update(this.store.cur(), (d) => (d.weight = weight));
   }
 
   setTennis(on: boolean) {

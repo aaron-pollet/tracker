@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, input, output, signal } from '@angular/core';
 import { SetEntry } from '../../core/day.model';
-import { MAX_SET_ROWS, parseEntry } from '../../core/workout-session';
+import { parseDecimal } from '../../core/numbers';
+import { MAX_SET_ROWS } from '../../core/workout-session';
 import { ExerciseRow } from './exercise-row';
 
 export interface SetInput {
@@ -88,9 +89,9 @@ export interface SetInput {
         <span class="sn">{{ i + 1 }}</span>
         <input
           class="in num"
-          type="number"
+          type="text"
           inputmode="decimal"
-          step="0.5"
+          autocomplete="off"
           [value]="s.mine[i]?.kg ?? ''"
           [placeholder]="s.last?.sets?.[i]?.kg ?? ''"
           (input)="enter(i, 'kg', $event)"
@@ -125,7 +126,7 @@ export class ExerciseCard {
   protected readonly editingNote = signal(false);
 
   protected enter(index: number, field: keyof SetEntry, e: Event) {
-    this.entry.emit({ index, field, value: parseEntry((e.target as HTMLInputElement).value) });
+    this.entry.emit({ index, field, value: parseDecimal((e.target as HTMLInputElement).value) });
   }
 
   protected saveNote(text: string) {

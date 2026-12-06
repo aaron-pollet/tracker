@@ -5,7 +5,6 @@ import {
   clearWorkout,
   enterSet,
   finishTimer,
-  parseEntry,
   resumeTimer,
   startTimer,
   workoutTimer,
@@ -84,12 +83,6 @@ describe('set entry', () => {
     const d = dayWith((d) => startTimer(d, 'gzclp', 'd2', T0));
     enterSet(d, squat, 0, 'kg', 80);
     expect(d.workout).toMatchObject({ type: 'd1', startedAt: T0.toISOString() });
-  });
-
-  it('parses typed numbers', () => {
-    expect(parseEntry('72,5')).toBe(72.5);
-    expect(parseEntry('')).toBeNull();
-    expect(parseEntry('abc')).toBeNull();
   });
 });
 

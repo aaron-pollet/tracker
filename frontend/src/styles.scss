@@ -3,6 +3,8 @@
   --bg: #f3f5f8;
   --surface: #ffffff;
   --line: #dde2ea;
+  /* Field borders: dark enough that inputs read as tappable (≥3:1 against the card). */
+  --field: #8c96a5;
   --fg: #141a24;
   --muted: #5f6b7c;
   --accent: #1f56d1;
@@ -19,6 +21,7 @@
   --bg: #0e1218;
   --surface: #171d26;
   --line: #2a3240;
+  --field: #6b7688;
   --fg: #e8edf4;
   --muted: #93a0b2;
   --accent: #6f9bff;
@@ -310,7 +313,7 @@ input.in {
   width: 100%;
   height: 44px;
   border-radius: 10px;
-  border: 1px solid var(--line);
+  border: 1px solid var(--field);
   background: var(--bg);
   padding: 0 10px;
   font-size: 16px;
@@ -490,7 +493,7 @@ select.in {
   width: 100%;
   height: 44px;
   border-radius: 10px;
-  border: 1px solid var(--line);
+  border: 1px solid var(--field);
   background: var(--bg);
   padding: 0 10px;
   font: inherit;
@@ -773,6 +776,13 @@ textarea.note-in {
 }
 .addset {
   margin-top: 8px;
+}
+
+/* ---------- morning weight ---------- */
+.weigh {
+  display: flex;
+  gap: 8px;
+  align-items: flex-end;
 }
 
 /* ---------- extra exercises ---------- */
