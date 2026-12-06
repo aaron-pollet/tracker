@@ -1,20 +1,24 @@
 import { Injectable, signal } from '@angular/core';
 
-export type Theme = 'system' | 'light' | 'dark';
+/** Appearances you can pick; every one but "system" is a `data-theme` value in styles.scss. */
+export const THEMES = ['system', 'light', 'dark', 'neon'] as const;
+export type Theme = (typeof THEMES)[number];
 
 const KEY = 'tracker-theme-v1';
+
+const isTheme = (t: unknown): t is Theme => THEMES.includes(t as Theme);
 
 function load(): Theme {
   try {
     const t = localStorage.getItem(KEY);
-    return t === 'light' || t === 'dark' ? t : 'system';
+    return isTheme(t) ? t : 'system';
   } catch {
     return 'system';
   }
 }
 
 /**
- * Appearance, per device. "system" follows the phone's light/dark setting; light and dark override it
+ * Appearance, per device. "system" follows the phone's light/dark setting; the others override it
  * via `data-theme` on <html> (see styles.scss). index.html applies the saved choice before the first paint.
  */
 @Injectable({ providedIn: 'root' })

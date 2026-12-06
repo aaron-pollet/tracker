@@ -39,6 +39,23 @@
 :root[data-theme='dark'] {
   @include dark;
 }
+/* Neon: an original retro-sunset palette (deep purple night, hot pink and teal). Decorations at the end of the file. */
+:root[data-theme='neon'] {
+  --bg: #12081f;
+  --surface: #1d1033;
+  --line: #3b2560;
+  --field: #8e74bd;
+  --fg: #fbf0ff;
+  --muted: #c4abdf;
+  --accent: #ff4fa3;
+  --accent-soft: #3a1540;
+  --clay: #ff8a4c;
+  --good: #33e6c8;
+  --warn: #ffc94a;
+  --glow: 0 0 0 1px rgba(255, 79, 163, 0.35), 0 0 18px rgba(255, 79, 163, 0.18);
+  --sunset: linear-gradient(100deg, #ff4fa3 0%, #ff8a4c 55%, #ffc94a 100%);
+  color-scheme: dark;
+}
 
 * {
   box-sizing: border-box;
@@ -1021,4 +1038,71 @@ textarea.note-in {
 }
 .ex-none {
   padding: 8px;
+}
+
+/* ---------- neon theme decorations ---------- */
+[data-theme='neon'] body {
+  background:
+    radial-gradient(120% 60% at 50% 115%, rgba(255, 79, 163, 0.28), transparent 60%),
+    radial-gradient(90% 50% at 100% 0%, rgba(51, 230, 200, 0.14), transparent 60%),
+    var(--bg);
+  background-attachment: fixed;
+}
+[data-theme='neon'] header.bar,
+[data-theme='neon'] nav.tabs {
+  background: rgba(29, 16, 51, 0.88);
+  backdrop-filter: blur(10px);
+}
+[data-theme='neon'] header.bar {
+  border-bottom: 1px solid transparent;
+  border-image: var(--sunset) 1;
+}
+[data-theme='neon'] .bar h1 {
+  background: var(--sunset);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  letter-spacing: 0.08em;
+}
+[data-theme='neon'] .card {
+  box-shadow: var(--glow);
+  border-color: transparent;
+}
+[data-theme='neon'] .card h2 {
+  color: var(--good);
+  letter-spacing: 0.14em;
+}
+[data-theme='neon'] .btn:not(.ghost) {
+  background: var(--sunset);
+  color: #1a0b2e; /* dark text on the bright gradient keeps contrast above 4.5:1 */
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  box-shadow: 0 0 16px rgba(255, 79, 163, 0.35);
+}
+[data-theme='neon'] .btn.danger {
+  background: var(--clay);
+}
+[data-theme='neon'] .btn.ghost {
+  border-color: var(--field);
+}
+[data-theme='neon'] .seg button[aria-pressed='true'] {
+  background: var(--accent-soft);
+  color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+/* Displayed numbers glow; inputs stay crisp. */
+[data-theme='neon'] .num:not(input) {
+  text-shadow: 0 0 10px rgba(255, 79, 163, 0.45);
+}
+[data-theme='neon'] input.in:focus,
+[data-theme='neon'] select.in:focus {
+  box-shadow: 0 0 0 3px rgba(255, 79, 163, 0.25);
+}
+[data-theme='neon'] .tabs a.active {
+  color: var(--accent);
+  text-shadow: 0 0 8px rgba(255, 79, 163, 0.6);
+}
+[data-theme='neon'] .tabs a.active svg {
+  filter: drop-shadow(0 0 6px rgba(255, 79, 163, 0.7));
 }

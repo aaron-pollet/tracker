@@ -24,7 +24,12 @@ describe('ThemeService', () => {
   });
 
   it('reads the saved choice on start', () => {
-    localStorage.setItem('tracker-theme-v1', 'light');
-    expect(TestBed.inject(ThemeService).theme()).toBe('light');
+    localStorage.setItem('tracker-theme-v1', 'neon');
+    expect(TestBed.inject(ThemeService).theme()).toBe('neon');
+  });
+
+  it('ignores an unknown saved value', () => {
+    localStorage.setItem('tracker-theme-v1', 'vaporwave');
+    expect(TestBed.inject(ThemeService).theme()).toBe('system');
   });
 });

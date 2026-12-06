@@ -14,7 +14,7 @@
       // Apply the saved appearance before the first paint, so a manual choice never flashes the other theme.
       try {
         var t = localStorage.getItem('tracker-theme-v1');
-        if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t;
+        if (t === 'light' || t === 'dark' || t === 'neon') document.documentElement.dataset.theme = t;
       } catch (e) {}
     </script>
     <link rel="icon" type="image/png" href="icons/icon-192x192.png" />

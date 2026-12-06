@@ -108,6 +108,7 @@ export class Settings {
     { id: 'system', label: 'System' },
     { id: 'light', label: 'Light' },
     { id: 'dark', label: 'Dark' },
+    { id: 'neon', label: 'Neon' },
   ];
   protected readonly splits = SPLITS;
   protected readonly workoutNames = (s: Split) => s.workouts.map((w) => w.name).join(' → ');

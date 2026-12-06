@@ -53,6 +53,10 @@ Splits are defined in code in `frontend/src/app/core/splits.ts`; pick the active
 
 The **Log** tab shows a month calendar with a dot per day for a workout, food, a weigh-in and tennis, plus a month summary. Tap a day to see what you logged (weight, kcal and macros against the target, the workout with every exercise's sets); **Open this day** jumps to it on the other tabs to edit.
 
+## Appearance
+
+Settings → Appearance: **System** (follows the phone), **Light**, **Dark** or **Neon**, an original retro-sunset theme (deep purple, hot pink and teal with soft glows). Saved per device. Themes are `data-theme` values on `<html>`: colour tokens at the top of `frontend/src/styles.scss`, Neon's extra effects at the end.
+
 ## Local development
 
 Requires JDK 25, Node 24 (`frontend/.nvmrc`), yarn, and Docker.
