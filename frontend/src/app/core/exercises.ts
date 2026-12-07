@@ -22,6 +22,7 @@ const GROUPS: { label: string; items: [string, string][] }[] = [
       ['pulldown', 'Lat pulldown'],
       ['cgpulldown', 'Close-grip lat pulldown'],
       ['sapulldown', 'Straight-arm pulldown'],
+      ['pullover', 'Bar pull-overs'],
     ],
   },
   {
@@ -48,6 +49,7 @@ const GROUPS: { label: string; items: [string, string][] }[] = [
       ['machinepress', 'Machine chest press'],
       ['smithbench', 'Smith machine bench press'],
       ['dips', 'Dips'],
+      ['machinedip', 'Machine dips'],
       ['wpushup', 'Weighted push-ups'],
       ['pushup', 'Push-ups'],
     ],
@@ -105,6 +107,7 @@ const GROUPS: { label: string; items: [string, string][] }[] = [
       ['goodmorning', 'Good mornings'],
       ['hyperext', 'Hyperextensions'],
       ['pullthrough', 'Cable pull-throughs'],
+      ['hipthrust', 'Barbell hip thrusts'],
     ],
   },
   { label: 'Olympic lifts', items: [['hangclean', 'Power hang cleans']] },
