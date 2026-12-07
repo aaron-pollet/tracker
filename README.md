@@ -57,6 +57,7 @@ Every exercise card says what to lift: before you log, **Today** (from last time
 - **Double progression** by default: stay at a weight and build reps inside the program's range; once every working set reaches the top, add the smallest jump the equipment allows and start again at the bottom. Missing the bottom of the range twice in a row at the same weight means dropping about 10%.
 - **Jumps by equipment** (each catalog exercise has a type; exercises you add are typed from their name): barbell lower body +5 kg (or 2.5), barbell upper body +2.5 kg (or 1.25), dumbbells the next pair up (+2 kg), machines +5 kg, leg press and hack squat +10 kg, small cable and machine work +2.5 kg, bodyweight work reps first and then +2.5 kg or a harder variation, assisted machines 5 kg less help.
 - **Programs with their own scheme** follow it: Basic Beginner's 3×5+ and GZCLP's T1/T2/T3 rules.
+- **Per-set targets** (Warrior Shredding): a reverse pyramid like `5–6 / 6–7 / 7–8` progresses each set on its own, matching your heaviest set to set 1 ("Set 1: 62.5 kg (+2.5) · Set 2: 54 kg, aim for 7 …"); rest-pause like `12–15 + 4–6 ×3` (a set, then 3 mini-sets at one weight) adds weight once every part hits the top of its range.
 - **Warm-ups**: tap a set number to mark it **W**. Warm-ups are saved (`workout_set.warmup`) and shown as "+N warm-ups", but never count for "Last time" placeholders of working sets or for suggestions.
 - **How to progress** on each card explains the rule for that exercise.
 
