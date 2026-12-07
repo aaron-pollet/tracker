@@ -67,12 +67,12 @@ import { WeightChart } from './weight-chart';
               <tr [class.now]="r.week === t().week">
                 <td>{{ r.week }} · {{ r.start }}</td>
                 <td>{{ r.expected.toFixed(1) }}</td>
-                <td [class]="r.avgStatus">{{ r.avg == null ? '–' : r.avg.toFixed(1) }}</td>
+                <td [class]="r.avgStatus">{{ r.avg === null ? '–' : r.avg.toFixed(1) }}</td>
                 <td>
-                  {{ r.kcal == null ? '–' : r0(r.kcal) }}<span class="note"> /{{ r.target }}</span>
+                  {{ r.kcal === null ? '–' : r0(r.kcal) }}<span class="note"> /{{ r.target }}</span>
                 </td>
                 <td [class]="r.proteinStatus">
-                  {{ r.protein == null ? '–' : r0(r.protein) + ' g' }}
+                  {{ r.protein === null ? '–' : r0(r.protein) + ' g' }}
                 </td>
                 <td>{{ r.lifts }} / {{ r.tennis }}</td>
               </tr>

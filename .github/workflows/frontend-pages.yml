@@ -31,6 +31,7 @@ jobs:
           cache: yarn
           cache-dependency-path: frontend/yarn.lock
       - run: yarn install --frozen-lockfile
+      - run: yarn ng lint
       - run: yarn ng test --watch=false
       # The site is served from https://<user>.github.io/<repo>/
       - run: yarn ng build --base-href "/${{ github.event.repository.name }}/"

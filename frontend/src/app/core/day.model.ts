@@ -74,50 +74,65 @@ function toNumber(v: unknown): number | null {
 const toTime = (v: unknown) =>
   typeof v === 'string' && !Number.isNaN(Date.parse(v)) ? new Date(v).toISOString() : null;
 
+/** Untrusted input: any field may be missing or of any type. */
+type Loose = Record<string, unknown>;
+
+/** The object's fields, or none when it isn't an object. */
+const loose = (v: unknown): Loose => (v && typeof v === 'object' ? (v as Loose) : {});
+
+/** Text that is an id, or null. */
+const toId = (v: unknown) => (typeof v === 'string' && ID.test(v) ? v : null);
+
+function toFood(raw: unknown): Food {
+  const f = loose(raw);
+  const name = typeof f['name'] === 'string' ? f['name'].trim().slice(0, FOOD_NAME_MAX) : '';
+  return {
+    name: name || UNNAMED_FOOD,
+    kcal: toNumber(f['kcal']) ?? 0,
+    p: toNumber(f['p']) ?? 0,
+    c: toNumber(f['c']) ?? 0,
+    f: toNumber(f['f']) ?? 0,
+  };
+}
+
+function toSet(raw: unknown): SetEntry {
+  const s = loose(raw);
+  return { kg: toNumber(s['kg']), reps: toNumber(s['reps']) };
+}
+
+/** A workout with a valid type, or null; a finish before the start is dropped. */
+function toWorkout(raw: unknown): Workout | null {
+  const w = loose(raw);
+  const type = toId(w['type']);
+  if (!type) return null;
+  const sets: Record<string, SetEntry[]> = {};
+  for (const [id, list] of Object.entries(loose(w['sets']))) {
+    if (Array.isArray(list)) sets[id] = list.map(toSet);
+  }
+  const startedAt = toTime(w['startedAt']);
+  const finishedAt = startedAt && toTime(w['finishedAt']);
+  return {
+    // Days logged before splits existed carry only "A"/"B": those belong to the full-body split.
+    split: toId(w['split']) ?? DEFAULT_SPLIT,
+    type,
+    sets,
+    startedAt,
+    finishedAt: finishedAt && finishedAt >= startedAt ? finishedAt : null,
+  };
+}
+
 /** Coerces anything day-shaped (server response, localStorage, imported file) into a valid Day. */
 export function normalizeDay(raw: unknown, date?: string): Day | null {
   if (!raw || typeof raw !== 'object') return null;
-  const r = raw as Record<string, any>;
+  const r = loose(raw);
   const d = String(r['date'] ?? date ?? '');
   if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) return null;
-  const foods: Food[] = Array.isArray(r['foods'])
-    ? r['foods'].map((f: any) => ({
-        name:
-          String(f?.name ?? '')
-            .trim()
-            .slice(0, FOOD_NAME_MAX) || UNNAMED_FOOD,
-        kcal: toNumber(f?.kcal) ?? 0,
-        p: toNumber(f?.p) ?? 0,
-        c: toNumber(f?.c) ?? 0,
-        f: toNumber(f?.f) ?? 0,
-      }))
-    : [];
-  let workout: Workout | null = null;
-  const w = r['workout'];
-  if (w && ID.test(String(w.type ?? ''))) {
-    const sets: Record<string, SetEntry[]> = {};
-    for (const [id, list] of Object.entries(w.sets ?? {})) {
-      if (Array.isArray(list))
-        sets[id] = list.map((s: any) => ({ kg: toNumber(s?.kg), reps: toNumber(s?.reps) }));
-    }
-    // Days logged before splits existed carry only "A"/"B": those belong to the full-body split.
-    const split = ID.test(String(w.split ?? '')) ? String(w.split) : DEFAULT_SPLIT;
-    const startedAt = toTime(w.startedAt);
-    const finishedAt = startedAt && toTime(w.finishedAt);
-    workout = {
-      split,
-      type: String(w.type),
-      sets,
-      startedAt,
-      finishedAt: finishedAt && finishedAt >= startedAt ? finishedAt : null,
-    };
-  }
   return {
     date: d,
     weight: toWeight(toNumber(r['weight'])),
     tennis: !!r['tennis'],
-    foods,
-    workout,
+    foods: Array.isArray(r['foods']) ? r['foods'].map(toFood) : [],
+    workout: toWorkout(r['workout']),
   };
 }
 

@@ -85,7 +85,9 @@ implementation. Use a pattern when it removes duplication or makes a rule testab
   name them as constants next to the rule that uses them.
 - **Pure where possible**: pass time in (`now: Date`) instead of calling `Date.now()` inside domain code.
   Pages read today's date from `store.today()`, never `todayStr()` in a `computed` (it would never update).
-- **Types**: TypeScript `strict` and Angular `strictTemplates` are on; no `any` outside the boundary normalizers.
+- **Types**: TypeScript `strict` and Angular `strictTemplates` are on. No `any`: untrusted input is `unknown`,
+  read through a `Loose` record in the normalizers. ESLint (angular-eslint, `eslint.config.js`) must pass, and
+  the deploy workflow runs it; templates use `===` / `!==`.
 - **Visibility**: component members used only by the template are `protected`; inputs/outputs are public.
 - **Immutable updates**: never mutate signal values in place; replace them (the store's `update` clones for you).
 - **Explicit over clever**: e.g. `@if (x !== null)`, never `@if (x; as y)` when `0` is a valid value.
@@ -104,7 +106,7 @@ implementation. Use a pattern when it removes duplication or makes a rule testab
   sign the store out with `{ provide: FALLBACK_TOKEN, useValue: '' }` so it makes no requests.
 - Backend: MockMvc API tests against Testcontainers Postgres (`backend/src/test/java/dev/tracker/*ApiTests.java`).
 - Run before calling anything done:
-  - Frontend: `export PATH=/opt/homebrew/opt/node@24/bin:$PATH && cd frontend && yarn ng test --watch=false && yarn ng build`
+  - Frontend: `export PATH=/opt/homebrew/opt/node@24/bin:$PATH && cd frontend && yarn ng lint && yarn ng test --watch=false && yarn ng build`
     (Node 24 is required; Node 23 crashes the test runner).
   - Backend: `cd backend && ./mvnw test`.
   - Formatting: `npx prettier --check "src/**/*.{ts,html,scss}"` must pass (print width 100).

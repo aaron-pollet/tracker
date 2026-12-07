@@ -67,11 +67,11 @@ import { Meter } from '../../shared/meter';
             [attr.aria-invalid]="!!weightError()"
             [attr.aria-describedby]="weightError() ? 'wErr' : null"
         /></label>
-        <button class="btn" type="submit">{{ d().weight == null ? 'Save' : 'Update' }}</button>
+        <button class="btn" type="submit">{{ d().weight === null ? 'Save' : 'Update' }}</button>
       </form>
       @if (weightError(); as err) {
         <p id="wErr" class="note bad mt8" role="alert">{{ err }}</p>
-      } @else if (d().weight != null) {
+      } @else if (d().weight !== null) {
         <p class="note good mt8" role="status">✓ {{ d().weight }} kg saved</p>
       }
       <p class="note mt10">
