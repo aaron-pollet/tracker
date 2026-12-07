@@ -1,6 +1,6 @@
 package dev.tracker.settings;
 
-import dev.tracker.day.DayDto;
+import dev.tracker.shared.Ids;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Pattern;
 import org.springframework.transaction.annotation.Transactional;
@@ -17,7 +17,7 @@ public class SettingsController {
 
     static final String ACTIVE_SPLIT = "active_split";
 
-    public record SettingsDto(@Pattern(regexp = DayDto.ID) String activeSplit) {
+    public record SettingsDto(@Pattern(regexp = Ids.ID) String activeSplit) {
     }
 
     private final AppSettingRepository repo;

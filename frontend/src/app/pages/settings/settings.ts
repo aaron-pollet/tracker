@@ -3,9 +3,10 @@ import { todayStr } from '../../core/dates';
 import { AuthService } from '../../core/auth.service';
 import { SettingsService } from '../../core/settings.service';
 import { Split, SPLITS } from '../../core/splits';
-import { Theme, ThemeService } from '../../core/theme.service';
+import { THEMES, ThemeService } from '../../core/theme.service';
 import { TrackerStore } from '../../core/tracker.store';
 
+/** The Settings tab: split, appearance, account, server and backups. */
 @Component({
   selector: 'app-settings',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -42,7 +43,13 @@ import { TrackerStore } from '../../core/tracker.store';
       <h2><span>Appearance</span></h2>
       <div class="seg" role="group" aria-label="Appearance">
         @for (t of themes; track t.id) {
-          <button type="button" [attr.aria-pressed]="theme.theme() === t.id" (click)="theme.set(t.id)">{{ t.label }}</button>
+          <button
+            type="button"
+            [attr.aria-pressed]="theme.theme() === t.id"
+            (click)="theme.set(t.id)"
+          >
+            {{ t.label }}
+          </button>
         }
       </div>
       <p class="note mt10">System follows your phone's light or dark setting.</p>
@@ -51,8 +58,9 @@ import { TrackerStore } from '../../core/tracker.store';
     <section class="card">
       <h2><span>Account</span></h2>
       <p class="note mt0">
+        @let synced = store.lastSynced();
         Signed in as <b>{{ auth.login() }}</b>. Last synced:
-        {{ store.lastSynced() ? store.lastSynced()!.toLocaleString('en-GB') : 'never' }}.
+        {{ synced ? synced.toLocaleString('en-GB') : 'never' }}.
       </p>
       <button class="btn ghost" type="button" (click)="signOut()">Sign out</button>
       <p class="note mt10">
@@ -104,23 +112,18 @@ export class Settings {
   protected readonly settings = inject(SettingsService);
   protected readonly store = inject(TrackerStore);
   protected readonly theme = inject(ThemeService);
-  protected readonly themes: { id: Theme; label: string }[] = [
-    { id: 'system', label: 'System' },
-    { id: 'light', label: 'Light' },
-    { id: 'dark', label: 'Dark' },
-    { id: 'neon', label: 'Neon' },
-  ];
+  protected readonly themes = THEMES;
   protected readonly splits = SPLITS;
   protected readonly workoutNames = (s: Split) => s.workouts.map((w) => w.name).join(' → ');
   protected readonly message = signal<{ text: string; error?: boolean } | null>(null);
 
-  save(e: Event, url: string) {
+  protected save(e: Event, url: string) {
     e.preventDefault();
     this.settings.saveApiUrl(url);
     this.store.syncAll();
   }
 
-  async signOut() {
+  protected async signOut() {
     await this.store.syncAll(); // last chance to push unsynced days
     const n = this.store.pending();
     if (
@@ -134,7 +137,7 @@ export class Settings {
     this.auth.signOut();
   }
 
-  exportData() {
+  protected exportData() {
     const blob = new Blob([this.store.exportJson()], { type: 'application/json' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
@@ -144,7 +147,7 @@ export class Settings {
     this.message.set({ text: `Exported ${Object.keys(this.store.days()).length} days.` });
   }
 
-  async importData(input: HTMLInputElement) {
+  protected async importData(input: HTMLInputElement) {
     const file = input.files?.[0];
     input.value = '';
     if (!file) return;

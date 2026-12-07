@@ -4,33 +4,43 @@ import { fmtShort } from '../../core/dates';
 import { avgWeight, r0, suggestWorkout, totals, workoutDone } from '../../core/day-math';
 import { toWeight, WEIGHT_MAX, WEIGHT_MIN } from '../../core/day.model';
 import { parseDecimal } from '../../core/numbers';
-import { MACROS, PROTEIN_FLOOR, targetFor } from '../../core/plan';
+import { macrosFor, PROTEIN_FLOOR, proteinLow, targetFor, weightStatus } from '../../core/plan';
 import { findSplit, findWorkout } from '../../core/splits';
 import { TrackerStore } from '../../core/tracker.store';
 import { Meter } from '../../shared/meter';
 
+/** The Today tab: calories and macros left, the morning weigh-in and the day's training. */
 @Component({
   selector: 'app-today',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [Meter, RouterLink],
   template: `
     <section class="card">
-      <h2><span>Calories</span><span>target {{ r0(t().kcal) }}</span></h2>
+      <h2>
+        <span>Calories</span><span>target {{ r0(t().kcal) }}</span>
+      </h2>
       <div class="big">
-        <span class="num">{{ r0(abs(left())) }}</span><span>{{ left() >= 0 ? 'kcal left' : 'kcal over' }}</span>
+        <span class="num">{{ r0(abs(left())) }}</span><span>{{
+          left() >= 0 ? 'kcal left' : 'kcal over'
+        }}</span>
       </div>
       <app-meter [value]="tot().kcal" [target]="t().kcal" />
       <div class="macros">
         @for (m of macros(); track m.name) {
           <div class="macro">
             <b>{{ m.name }}</b>
-            <span class="num">{{ r0(m.value) }}<small> / {{ m.goal }} g</small></span>
+            <span class="num"
+              >{{ r0(m.value) }}<small> / {{ m.goal }} g</small></span
+            >
             <app-meter [value]="m.value" [target]="m.goal" />
           </div>
         }
       </div>
-      @if (tot().p < proteinFloor && tot().kcal > t().kcal * 0.7) {
-        <p class="note mt12">Protein is under your {{ proteinFloor }} g floor. Prioritise a lean protein in the next meal.</p>
+      @if (proteinLow()) {
+        <p class="note mt12">
+          Protein is under your {{ proteinFloor }} g floor. Prioritise a lean protein in the next
+          meal.
+        </p>
       }
     </section>
 
@@ -48,14 +58,14 @@ import { Meter } from '../../shared/meter';
             #wIn
             class="in num"
             id="wIn"
-          type="text"
-          inputmode="decimal"
-          autocomplete="off"
-          placeholder="e.g. 104,6"
-          [value]="d().weight ?? ''"
-          (change)="setWeight($any($event.target).value)"
-          [attr.aria-invalid]="!!weightError()"
-          aria-describedby="wErr"
+            type="text"
+            inputmode="decimal"
+            autocomplete="off"
+            placeholder="e.g. 104,6"
+            [value]="d().weight ?? ''"
+            (change)="setWeight(wIn.value)"
+            [attr.aria-invalid]="!!weightError()"
+            [attr.aria-describedby]="weightError() ? 'wErr' : null"
         /></label>
         <button class="btn" type="submit">{{ d().weight == null ? 'Save' : 'Update' }}</button>
       </form>
@@ -66,13 +76,9 @@ import { Meter } from '../../shared/meter';
       }
       <p class="note mt10">
         @if (avg(); as a) {
-          7-day average <b class="num avg" [class]="avgClass()">{{ a.toFixed(1) }} kg</b>
-          @if (!t().pre) {
-            @if (a - t().expected <= 0) {
-              · {{ abs(a - t().expected).toFixed(1) }} kg ahead of plan
-            } @else {
-              · {{ (a - t().expected).toFixed(1) }} kg behind plan
-            }
+          7-day average <b class="num avg" [class]="gap()?.status">{{ a.toFixed(1) }} kg</b>
+          @if (gap(); as g) {
+            · {{ g.kg.toFixed(1) }} kg {{ g.ahead ? 'ahead of' : 'behind' }} plan
           }
         } @else {
           Weigh in after the toilet, before eating. The 7-day average is what counts.
@@ -97,18 +103,22 @@ import { Meter } from '../../shared/meter';
       </h2>
       <div class="row spread">
         <label class="toggle"
-          ><input type="checkbox" [checked]="d().tennis" (change)="setTennis($any($event.target).checked)" /> Played
-          tennis</label
+          ><input
+            type="checkbox"
+            [checked]="d().tennis"
+            (change)="setTennis($any($event.target).checked)"
+          />
+          Played tennis</label
         >
         <a class="btn small ghost" routerLink="/train">{{
-          done() ? 'Open ' + workoutName() : 'Log ' + workoutName()
+          (done() ? 'Open ' : 'Log ') + workoutName()
         }}</a>
       </div>
     </section>
   `,
 })
 export class Today {
-  private readonly store = inject(TrackerStore);
+  protected readonly store = inject(TrackerStore);
   protected readonly r0 = r0;
   protected readonly fmtShort = fmtShort;
   protected readonly abs = Math.abs;
@@ -118,13 +128,14 @@ export class Today {
   protected readonly t = computed(() => targetFor(this.store.cur()));
   protected readonly tot = computed(() => totals(this.d().foods));
   protected readonly left = computed(() => this.t().kcal - this.tot().kcal);
+  protected readonly proteinLow = computed(() => proteinLow(this.tot(), this.t().kcal));
   protected readonly macros = computed(() => {
-    const [p, f, c] = MACROS[this.t().kcal];
+    const goal = macrosFor(this.t().kcal);
     const tot = this.tot();
     return [
-      { name: 'Protein', value: tot.p, goal: p },
-      { name: 'Carbs', value: tot.c, goal: c },
-      { name: 'Fat', value: tot.f, goal: f },
+      { name: 'Protein', value: tot.p, goal: goal.protein },
+      { name: 'Carbs', value: tot.c, goal: goal.carbs },
+      { name: 'Fat', value: tot.f, goal: goal.fat },
     ];
   });
   protected readonly done = computed(() => workoutDone(this.d()));
@@ -135,11 +146,13 @@ export class Today {
     return suggestWorkout(this.store.days(), this.store.cur(), this.store.activeSplit()).name;
   });
   protected readonly avg = computed(() => avgWeight(this.store.days(), this.store.cur()));
-  protected readonly avgClass = computed(() => {
+  /** The 7-day average against the plan; null before the plan starts or without weigh-ins. */
+  protected readonly gap = computed(() => {
     const a = this.avg();
-    if (a == null || this.t().pre) return 'num avg';
-    const diff = a - this.t().expected;
-    return 'num avg ' + (diff <= 0.5 ? 'good' : diff <= 1.5 ? 'warn' : 'bad');
+    const t = this.t();
+    if (a == null || t.pre) return null;
+    const diff = a - t.expected;
+    return { kg: Math.abs(diff), ahead: diff <= 0, status: weightStatus(a, t.expected) };
   });
 
   /** Why the typed weight wasn't saved; reset when the day changes. */
@@ -148,13 +161,16 @@ export class Today {
     computation: () => null,
   });
 
-  saveWeight(e: Event, raw: string) {
+  protected saveWeight(e: Event, raw: string) {
     e.preventDefault();
     this.setWeight(raw);
   }
 
-  /** Saves the typed weight; empty clears it. Anything else that isn't a plausible weight is not saved. */
-  setWeight(raw: string) {
+  /**
+   * Saves the typed weight; empty clears it. Anything else that isn't a plausible weight is not saved.
+   * Enter fires both "change" and "submit", so an unchanged weight isn't saved again.
+   */
+  protected setWeight(raw: string) {
     const typed = raw.trim();
     const weight = toWeight(parseDecimal(typed));
     if (typed && weight == null) {
@@ -164,10 +180,11 @@ export class Today {
       return;
     }
     this.weightError.set(null);
+    if (weight === this.d().weight) return;
     this.store.update(this.store.cur(), (d) => (d.weight = weight));
   }
 
-  setTennis(on: boolean) {
+  protected setTennis(on: boolean) {
     this.store.update(this.store.cur(), (d) => (d.tennis = on));
   }
 }

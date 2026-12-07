@@ -1,8 +1,7 @@
 import { lastSets, lastSetsLabel } from '../../core/day-math';
-import { Days, SetEntry } from '../../core/day.model';
-import { noteKey } from '../../core/exercises';
+import { Days, MAX_SETS, SetEntry } from '../../core/day.model';
+import { ExtraExercise, extraSlotId, noteKey } from '../../core/exercises';
 import { ExerciseOption, Slot } from '../../core/splits';
-import { MAX_SET_ROWS } from '../../core/workout-session';
 
 /** What every row of one workout on one day shares. */
 export interface RowContext {
@@ -37,26 +36,45 @@ export interface ExerciseRow {
   rows: number[];
 }
 
-export function exerciseRow(
+/** The program's options for a slot, and similar exercises to swap in. */
+export interface SlotChoices {
+  program: ExerciseOption[];
+  similar: ExerciseOption[];
+}
+
+/** A program slot showing `opt`, one of its choices. */
+export const programRow = (
   ctx: RowContext,
   slot: Slot,
   opt: ExerciseOption,
-  choices: { program: ExerciseOption[]; similar: ExerciseOption[] },
-  extra = false,
-): ExerciseRow {
+  choices: SlotChoices,
+): ExerciseRow => ({ ...buildRow(ctx, slot, opt, choices), extra: false });
+
+/** An exercise you added to the workout; it has a slot of its own and nothing to swap. */
+export function extraRow(ctx: RowContext, x: ExtraExercise): ExerciseRow {
+  const opt: ExerciseOption = { id: x.id, name: x.name, sets: x.sets, reps: x.reps || '–' };
+  const slot: Slot = { id: extraSlotId(x.id), options: [opt] };
+  return { ...buildRow(ctx, slot, opt, { program: [opt], similar: [] }), extra: true };
+}
+
+function buildRow(
+  ctx: RowContext,
+  slot: Slot,
+  opt: ExerciseOption,
+  choices: SlotChoices,
+): Omit<ExerciseRow, 'extra'> {
   const key = noteKey(ctx.split, ctx.workout, slot.id);
   const mine = ctx.sets[opt.id] ?? [];
   const last = lastSets(ctx.days, ctx.date, opt.id);
   const isSwap = !choices.program.some((o) => o.id === opt.id);
   const rowCount = Math.min(
-    MAX_SET_ROWS,
+    MAX_SETS,
     Math.max(opt.sets + (ctx.addedRows[slot.id] ?? 0), mine.length),
   );
   return {
     slot,
     opt,
     ...choices,
-    extra,
     swappedFor: isSwap ? choices.program.map((o) => o.name).join(' / ') : null,
     noteKey: key,
     note: ctx.notes[key] ?? '',

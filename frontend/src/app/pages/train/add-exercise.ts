@@ -7,10 +7,12 @@ import {
   output,
   signal,
 } from '@angular/core';
+import { MAX_SETS } from '../../core/day.model';
 import {
   customExerciseId,
   EXERCISE_NAMES,
   EXTRA_MAX,
+  EXTRA_REPS_MAX,
   searchCatalog,
   workoutKey,
 } from '../../core/exercises';
@@ -18,6 +20,10 @@ import { WorkoutDef } from '../../core/splits';
 import { TrackerStore } from '../../core/tracker.store';
 
 const CUSTOM = 'custom';
+const DEFAULT_SETS = 3;
+const DEFAULT_REPS = '8–12';
+/** Longest name for an exercise you type yourself. */
+const CUSTOM_NAME_MAX = 60;
 
 /** Search the catalog (or type your own name) and add it as an extra exercise to a split's workout. */
 @Component({
@@ -86,18 +92,24 @@ const CUSTOM = 'custom';
           <input
             class="in num"
             id="exSets"
-            name="sets"
             type="number"
             inputmode="numeric"
             min="1"
-            max="20"
-            value="3"
+            [max]="maxSets"
+            [value]="sets()"
+            (input)="sets.set($any($event.target).value)"
             required
           />
         </label>
         <label class="f grow" for="exReps"
           >Reps
-          <input class="in" id="exReps" name="reps" maxlength="20" value="8–12" />
+          <input
+            class="in"
+            id="exReps"
+            [attr.maxlength]="repsMax"
+            [value]="reps()"
+            (input)="reps.set($any($event.target).value)"
+          />
         </label>
       </div>
       @if (error(); as err) {
@@ -120,11 +132,16 @@ export class AddExercise {
   readonly closed = output<void>();
 
   protected readonly custom = CUSTOM;
+  protected readonly maxSets = MAX_SETS;
+  protected readonly repsMax = EXTRA_REPS_MAX;
   protected readonly query = signal('');
+  /** As typed; read as a whole number from 1 to MAX_SETS when adding. */
+  protected readonly sets = signal(String(DEFAULT_SETS));
+  protected readonly reps = signal(DEFAULT_REPS);
   protected readonly picked = signal('');
   protected readonly error = signal<string | null>(null);
 
-  protected readonly typed = computed(() => this.query().trim().slice(0, 60));
+  protected readonly typed = computed(() => this.query().trim().slice(0, CUSTOM_NAME_MAX));
   protected readonly results = computed(() => searchCatalog(this.query(), this.used()));
   protected readonly pickedName = computed(() =>
     this.picked() === CUSTOM ? this.typed() : (EXERCISE_NAMES[this.picked()] ?? ''),
@@ -132,7 +149,6 @@ export class AddExercise {
 
   protected add(e: Event) {
     e.preventDefault();
-    const form = new FormData(e.target as HTMLFormElement);
     const isCustom = this.picked() === CUSTOM;
     const name = this.pickedName();
     const id = isCustom ? customExerciseId(name) : this.picked();
@@ -141,8 +157,9 @@ export class AddExercise {
       this.error.set(problem);
       return;
     }
-    const sets = Math.min(20, Math.max(1, Math.round(Number(form.get('sets')) || 3)));
-    const reps = String(form.get('reps') ?? '').trim();
+    const typedSets = Math.round(Number(this.sets())) || DEFAULT_SETS;
+    const sets = Math.min(MAX_SETS, Math.max(1, typedSets));
+    const reps = this.reps().trim();
     if (this.store.addExtra(this.split(), this.workout().id, { id, name, sets, reps })) {
       this.closed.emit();
     } else {

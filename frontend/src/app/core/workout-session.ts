@@ -9,13 +9,11 @@ import { Day, SetEntry, Workout } from './day.model';
 /** Finishing within this long after starting asks whether to cancel instead. */
 export const CANCEL_WINDOW_MS = 20_000;
 
-/** Set rows per exercise, including ones added with "+ Set". */
-export const MAX_SET_ROWS = 20;
-
 /** Whether the day's workout is this workout of this split. */
 export const isWorkout = (w: Workout | null | undefined, split: string, type: string): boolean =>
   !!w && w.split === split && w.type === type;
 
+/** The workout timer as the screen shows it. */
 export type WorkoutTimer =
   | { state: 'idle' }
   | { state: 'running' | 'done'; elapsedMs: number; clock: string; from: string; to: string };
@@ -56,10 +54,12 @@ export function startTimer(d: Day, split: string, type: string, now: Date) {
   w.finishedAt = null;
 }
 
+/** Stops the clock; does nothing if it never started. */
 export function finishTimer(d: Day, now: Date) {
   if (d.workout?.startedAt) d.workout.finishedAt = now.toISOString();
 }
 
+/** Lets a finished workout's clock run on. */
 export function resumeTimer(d: Day) {
   if (d.workout) d.workout.finishedAt = null;
 }
@@ -87,6 +87,7 @@ export function enterSet(
   sets[index][field] = value;
 }
 
+/** Drops the day's sets for one exercise. */
 export function removeExerciseSets(d: Day, exerciseId: string) {
   if (d.workout) delete d.workout.sets[exerciseId];
 }

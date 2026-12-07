@@ -1,5 +1,6 @@
 package dev.tracker.day;
 
+import dev.tracker.shared.Ids;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.DecimalMax;
 import jakarta.validation.constraints.DecimalMin;
@@ -16,8 +17,8 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * One day as the frontend sees it. PUT replaces the whole day, so the client
- * always sends the complete state and retries are harmless.
+ * One day as the frontend sees it, validated at the edge. PUT replaces the whole day, so the client
+ * always sends the complete state and retries are harmless. Mapped to {@link DayService.Day} by the controller.
  */
 public record DayDto(
         @NotNull LocalDate date,
@@ -34,20 +35,13 @@ public record DayDto(
             @PositiveOrZero @DecimalMax("2000") BigDecimal f) {
     }
 
-    /** Split and workout ids are defined by the frontend; the API only checks their shape. */
-    public static final String ID = "[A-Za-z0-9-]{1,40}";
-
     /** startedAt / finishedAt come from the workout timer; either may be null. */
     public record Workout(
-            @NotNull @Pattern(regexp = ID) String split,
-            @NotNull @Pattern(regexp = ID) String type,
-            @NotNull @Size(max = 30) Map<@Pattern(regexp = ID) String, @Size(max = 20) List<@Valid SetEntry>> sets,
+            @NotNull @Pattern(regexp = Ids.ID) String split,
+            @NotNull @Pattern(regexp = Ids.ID) String type,
+            @NotNull @Size(max = 30) Map<@Pattern(regexp = Ids.ID) String, @Size(max = 20) List<@Valid SetEntry>> sets,
             Instant startedAt,
             Instant finishedAt) {
-
-        public Workout(String split, String type, Map<String, List<SetEntry>> sets) {
-            this(split, type, sets, null, null);
-        }
     }
 
     public record SetEntry(

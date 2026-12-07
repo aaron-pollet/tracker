@@ -2,7 +2,7 @@ import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { authInterceptor } from './api.service';
-import { AuthService } from './auth.service';
+import { AuthService, FALLBACK_TOKEN } from './auth.service';
 import { emptyDay } from './day.model';
 import { TrackerStore } from './tracker.store';
 
@@ -192,5 +192,47 @@ describe('TrackerStore sync', () => {
     const put2 = await expectReq(http, 'PUT', `${API}/api/extras`);
     expect(put2.request.body).toEqual({ extras: {} });
     put2.flush(put2.request.body);
+  });
+});
+
+describe('TrackerStore dates', () => {
+  afterEach(() => vi.useRealTimers());
+
+  it('moves on to the new day at midnight when it was showing today', () => {
+    vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] });
+    vi.setSystemTime(new Date(2026, 11, 7, 23, 59, 30));
+    localStorage.clear();
+    TestBed.configureTestingModule({
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        { provide: FALLBACK_TOKEN, useValue: '' },
+      ],
+    });
+    const store = TestBed.inject(TrackerStore);
+    expect(store.cur()).toBe('2026-12-07');
+
+    vi.advanceTimersByTime(60_000);
+    expect(store.today()).toBe('2026-12-08');
+    expect(store.cur()).toBe('2026-12-08');
+    expect(store.isToday()).toBe(true);
+  });
+
+  it('stays on a past day you are looking at', () => {
+    vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] });
+    vi.setSystemTime(new Date(2026, 11, 7, 23, 59, 30));
+    localStorage.clear();
+    TestBed.configureTestingModule({
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        { provide: FALLBACK_TOKEN, useValue: '' },
+      ],
+    });
+    const store = TestBed.inject(TrackerStore);
+    store.shift(-2);
+    vi.advanceTimersByTime(60_000);
+    expect(store.cur()).toBe('2026-12-05');
+    expect(store.isToday()).toBe(false);
   });
 });

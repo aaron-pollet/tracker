@@ -7,63 +7,37 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneOffset;
-import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;
 
+/** The controller only maps {@link LoginService} results to HTTP; the rules are tested in LoginServiceTests. */
 class LoginControllerTests {
 
-    /** bcrypt (cost 4, for speed) of "correct horse battery". */
-    static final String HASH = "$2y$04$NJnhZFAQw1kSlKN1ei.60OKe1lEUo4ajAr3URrnYyrjNRRv6UFIfG";
-    static final String PASSWORD = "correct horse battery";
-
-    private final AtomicReference<Instant> now = new AtomicReference<>(Instant.parse("2026-12-04T12:00:00Z"));
-    private final Clock clock = new Clock() {
-        @Override public ZoneOffset getZone() { return ZoneOffset.UTC; }
-        @Override public Clock withZone(java.time.ZoneId zone) { return this; }
-        @Override public Instant instant() { return now.get(); }
-    };
+    private final Clock clock = Clock.fixed(Instant.parse("2026-12-04T12:00:00Z"), ZoneOffset.UTC);
     private final SessionTokens sessions =
             new SessionTokens("0123456789abcdef0123456789abcdef", "me@example.com", Duration.ofDays(30));
-    private final LoginController login = new LoginController(sessions, clock, "me@example.com", HASH);
 
-    @Test
-    void rightEmailAndPasswordGiveAWorkingSession() {
-        var res = login.login(new LoginRequest(" Me@Example.com ", PASSWORD));
-        assertThat(res.getStatusCode()).isEqualTo(HttpStatus.OK);
-        assertThat(sessions.verify(res.getBody().token(), now.get())).contains("me@example.com");
+    private LoginController controller(String hash) {
+        return new LoginController(new LoginService(sessions, clock, "me@example.com", hash));
     }
 
     @Test
-    void wrongEmailOrPasswordIsRefused() {
-        assertThat(login.login(new LoginRequest("me@example.com", "wrong")).getStatusCode())
-                .isEqualTo(HttpStatus.UNAUTHORIZED);
-        assertThat(login.login(new LoginRequest("other@example.com", PASSWORD)).getStatusCode())
-                .isEqualTo(HttpStatus.UNAUTHORIZED);
-        assertThat(login.login(new LoginRequest(null, null)).getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
+    void mapsEachResultToItsStatus() {
+        var login = controller(LoginServiceTests.HASH);
+        var ok = login.login(new LoginRequest("me@example.com", LoginServiceTests.PASSWORD));
+        assertThat(ok.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(ok.getBody().token()).startsWith("v1.");
+        assertThat(ok.getHeaders().getCacheControl()).isEqualTo("no-store");
+
         assertThat(login.login(null).getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
-    }
-
-    @Test
-    void pausesAfterTooManyFailuresThenRecovers() {
-        for (int i = 0; i < LoginController.MAX_FAILURES; i++) {
-            login.login(new LoginRequest("me@example.com", "guess" + i));
+        for (int i = 1; i < LoginService.MAX_FAILURES; i++) {
+            login.login(new LoginRequest("me@example.com", "guess"));
         }
-        var blocked = login.login(new LoginRequest("me@example.com", PASSWORD));
-        assertThat(blocked.getStatusCode()).isEqualTo(HttpStatus.TOO_MANY_REQUESTS);
-        assertThat(blocked.getHeaders().getFirst("Retry-After")).isEqualTo("900");
+        var throttled = login.login(new LoginRequest("me@example.com", LoginServiceTests.PASSWORD));
+        assertThat(throttled.getStatusCode()).isEqualTo(HttpStatus.TOO_MANY_REQUESTS);
+        assertThat(throttled.getHeaders().getFirst("Retry-After")).isEqualTo("900");
 
-        now.set(now.get().plus(LoginController.WINDOW).plusSeconds(1));
-        assertThat(login.login(new LoginRequest("me@example.com", PASSWORD)).getStatusCode()).isEqualTo(HttpStatus.OK);
-    }
-
-    @Test
-    void unavailableWithoutAPasswordHash() {
-        var unset = new LoginController(sessions, clock, "me@example.com", "");
-        assertThat(unset.login(new LoginRequest("me@example.com", "")).getStatusCode())
+        assertThat(controller("").login(new LoginRequest("me@example.com", "x")).getStatusCode())
                 .isEqualTo(HttpStatus.SERVICE_UNAVAILABLE);
-        var notBcrypt = new LoginController(sessions, clock, "me@example.com", "plaintext-password");
-        assertThat(notBcrypt.login(new LoginRequest("me@example.com", "plaintext-password")).getStatusCode())
-                .isEqualTo(HttpStatus.UNAUTHORIZED);
     }
 }

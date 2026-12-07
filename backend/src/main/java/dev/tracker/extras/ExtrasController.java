@@ -1,6 +1,6 @@
 package dev.tracker.extras;
 
-import dev.tracker.day.DayDto;
+import dev.tracker.shared.Ids;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
@@ -22,17 +22,15 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api/extras")
 public class ExtrasController {
 
-    static final String KEY = "^[A-Za-z0-9-]{1,40}/[A-Za-z0-9-]{1,40}$";
-
     public record ExtraDto(
-            @NotNull @Pattern(regexp = DayDto.ID) @Size(max = 38) String id,
+            @NotNull @Pattern(regexp = Ids.ID) @Size(max = 38) String id,
             @NotBlank @Size(max = 80) String name,
             @Min(1) @Max(20) int sets,
             @NotNull @Size(max = 20) String reps) {
     }
 
     public record ExtrasDto(
-            @NotNull @Size(max = 100) Map<@Pattern(regexp = KEY) String, @NotNull @Size(max = 15) List<@Valid @NotNull ExtraDto>> extras) {
+            @NotNull @Size(max = 100) Map<@Pattern(regexp = Ids.WORKOUT_KEY) String, @NotNull @Size(max = 15) List<@Valid @NotNull ExtraDto>> extras) {
     }
 
     private final ExtrasService service;

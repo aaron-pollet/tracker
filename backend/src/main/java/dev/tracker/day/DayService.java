@@ -11,8 +11,32 @@ import java.util.Optional;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+/** Days of the log: each is stored and replaced as a whole. */
 @Service
 public class DayService {
+
+    /** One day's log. */
+    public record Day(LocalDate date, BigDecimal weight, boolean tennis, List<Food> foods, Workout workout) {
+    }
+
+    /** One food eaten; missing amounts count as zero. */
+    public record Food(String name, BigDecimal kcal, BigDecimal protein, BigDecimal carbs, BigDecimal fat) {
+    }
+
+    /** The day's workout: sets per exercise id, by set index; the timer is optional. */
+    public record Workout(String split, String type, Map<String, List<SetEntry>> sets,
+                          Instant startedAt, Instant finishedAt) {
+    }
+
+    /** One set; either value may be missing (body weight, or not done yet). */
+    public record SetEntry(BigDecimal kg, Integer reps) {
+
+        static final SetEntry EMPTY = new SetEntry(null, null);
+
+        boolean isEmpty() {
+            return kg == null && reps == null;
+        }
+    }
 
     private static final LocalDate MIN = LocalDate.of(2000, 1, 1);
     private static final LocalDate MAX = LocalDate.of(2100, 1, 1);
@@ -23,58 +47,31 @@ public class DayService {
         this.repo = repo;
     }
 
+    /** Days in [from, to], oldest first; an open end means no limit. */
     @Transactional(readOnly = true)
-    public List<DayDto> list(LocalDate from, LocalDate to) {
+    public List<Day> list(LocalDate from, LocalDate to) {
         return repo.findByDateBetweenOrderByDate(from == null ? MIN : from, to == null ? MAX : to)
-                .stream().map(DayService::toDto).toList();
+                .stream().map(DayService::toDay).toList();
     }
 
     @Transactional(readOnly = true)
-    public Optional<DayDto> get(LocalDate date) {
-        return repo.findById(date).map(DayService::toDto);
+    public Optional<Day> get(LocalDate date) {
+        return repo.findById(date).map(DayService::toDay);
     }
 
     /** Replaces everything stored for the day with the given state. */
     @Transactional
-    public DayDto put(DayDto dto) {
-        DayLog day = repo.findById(dto.date()).orElseGet(() -> new DayLog(dto.date()));
-        day.setWeight(dto.weight());
-        day.setTennis(dto.tennis());
-        day.setUpdatedAt(Instant.now());
-
-        day.getFoods().clear();
-        int pos = 0;
-        for (DayDto.Food f : dto.foods()) {
-            day.getFoods().add(new FoodEntry(day, pos++, f.name().strip(),
-                    orZero(f.kcal()), orZero(f.p()), orZero(f.c()), orZero(f.f())));
-        }
-
-        day.getSets().clear();
-        if (dto.workout() == null) {
-            day.setWorkoutSplit(null);
-            day.setWorkoutType(null);
-            day.setWorkoutStartedAt(null);
-            day.setWorkoutFinishedAt(null);
-        } else {
-            day.setWorkoutSplit(dto.workout().split());
-            day.setWorkoutType(dto.workout().type());
-            Instant started = dto.workout().startedAt();
-            Instant finished = dto.workout().finishedAt();
-            // A finish only makes sense after a start.
-            day.setWorkoutStartedAt(started);
-            day.setWorkoutFinishedAt(started != null && finished != null && !finished.isBefore(started) ? finished : null);
-            dto.workout().sets().forEach((exerciseId, entries) -> {
-                for (int i = 0; i < entries.size(); i++) {
-                    DayDto.SetEntry s = entries.get(i);
-                    if (s != null && (s.kg() != null || s.reps() != null)) {
-                        day.getSets().add(new WorkoutSet(day, exerciseId, i, s.kg(), s.reps()));
-                    }
-                }
-            });
-        }
-        return toDto(repo.save(day));
+    public Day put(Day day) {
+        DayLog log = repo.findById(day.date()).orElseGet(() -> new DayLog(day.date()));
+        log.setWeight(day.weight());
+        log.setTennis(day.tennis());
+        log.setUpdatedAt(Instant.now());
+        replaceFoods(log, day.foods());
+        replaceWorkout(log, day.workout());
+        return toDay(repo.save(log));
     }
 
+    /** Deletes the day; false if there was nothing stored. */
     @Transactional
     public boolean delete(LocalDate date) {
         if (!repo.existsById(date)) {
@@ -84,26 +81,59 @@ public class DayService {
         return true;
     }
 
-    static DayDto toDto(DayLog d) {
-        List<DayDto.Food> foods = d.getFoods().stream()
-                .map(f -> new DayDto.Food(f.getName(), f.getKcal(), f.getProtein(), f.getCarbs(), f.getFat()))
-                .toList();
-
-        DayDto.Workout workout = null;
-        if (d.getWorkoutType() != null) {
-            // Rebuild each exercise's list by set index; skipped sets come back as empty entries.
-            Map<String, List<DayDto.SetEntry>> sets = new LinkedHashMap<>();
-            for (WorkoutSet s : d.getSets()) {
-                List<DayDto.SetEntry> list = sets.computeIfAbsent(s.getExerciseId(), k -> new ArrayList<>());
-                while (list.size() < s.getSetIndex()) {
-                    list.add(new DayDto.SetEntry(null, null));
-                }
-                list.add(new DayDto.SetEntry(s.getKg(), s.getReps()));
-            }
-            workout = new DayDto.Workout(d.getWorkoutSplit(), d.getWorkoutType(), sets,
-                    d.getWorkoutStartedAt(), d.getWorkoutFinishedAt());
+    private static void replaceFoods(DayLog log, List<Food> foods) {
+        log.getFoods().clear();
+        int pos = 0;
+        for (Food f : foods) {
+            log.getFoods().add(new FoodEntry(log, pos++, f.name().strip(),
+                    orZero(f.kcal()), orZero(f.protein()), orZero(f.carbs()), orZero(f.fat())));
         }
-        return new DayDto(d.getDate(), d.getWeight(), d.isTennis(), foods, workout);
+    }
+
+    /** Empty sets are not stored: the set index keeps the others in place. A finish before the start is dropped. */
+    private static void replaceWorkout(DayLog log, Workout w) {
+        log.getSets().clear();
+        log.setWorkoutSplit(w == null ? null : w.split());
+        log.setWorkoutType(w == null ? null : w.type());
+        log.setWorkoutStartedAt(w == null ? null : w.startedAt());
+        log.setWorkoutFinishedAt(w == null ? null : finishAfterStart(w.startedAt(), w.finishedAt()));
+        if (w == null) {
+            return;
+        }
+        w.sets().forEach((exerciseId, entries) -> {
+            for (int i = 0; i < entries.size(); i++) {
+                SetEntry s = entries.get(i);
+                if (s != null && !s.isEmpty()) {
+                    log.getSets().add(new WorkoutSet(log, exerciseId, i, s.kg(), s.reps()));
+                }
+            }
+        });
+    }
+
+    private static Instant finishAfterStart(Instant started, Instant finished) {
+        return started != null && finished != null && !finished.isBefore(started) ? finished : null;
+    }
+
+    private static Day toDay(DayLog d) {
+        List<Food> foods = d.getFoods().stream()
+                .map(f -> new Food(f.getName(), f.getKcal(), f.getProtein(), f.getCarbs(), f.getFat()))
+                .toList();
+        Workout workout = d.getWorkoutType() == null ? null : new Workout(d.getWorkoutSplit(), d.getWorkoutType(),
+                setsByExercise(d.getSets()), d.getWorkoutStartedAt(), d.getWorkoutFinishedAt());
+        return new Day(d.getDate(), d.getWeight(), d.isTennis(), foods, workout);
+    }
+
+    /** Rebuilds each exercise's list by set index; skipped sets come back as empty entries. */
+    private static Map<String, List<SetEntry>> setsByExercise(List<WorkoutSet> stored) {
+        Map<String, List<SetEntry>> sets = new LinkedHashMap<>();
+        for (WorkoutSet s : stored) {
+            List<SetEntry> list = sets.computeIfAbsent(s.getExerciseId(), k -> new ArrayList<>());
+            while (list.size() < s.getSetIndex()) {
+                list.add(SetEntry.EMPTY);
+            }
+            list.add(new SetEntry(s.getKg(), s.getReps()));
+        }
+        return sets;
     }
 
     private static BigDecimal orZero(BigDecimal v) {

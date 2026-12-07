@@ -193,6 +193,7 @@ describe('day math', () => {
   it('makes stable ids for exercises you name yourself', () => {
     expect(customExerciseId('Landmine Row')).toBe('c-landmine-row');
     expect(customExerciseId('  Café curls (cable)! ')).toBe('c-cafe-curls-cable');
+    expect(customExerciseId('Crème curl')).toBe('c-creme-curl'); // an accent inside a word
     expect(customExerciseId('***')).toBe('');
     expect(customExerciseId('x'.repeat(80)).length).toBeLessThanOrEqual(32);
   });
@@ -323,6 +324,17 @@ describe('normalizeDay', () => {
       weight: null,
       workout: null,
     });
+  });
+
+  it('drops numbers it cannot read instead of logging them as 0', () => {
+    const d = normalizeDay({
+      date: '2026-12-07',
+      foods: [{ name: '  Egg  ', kcal: 'lots', p: '6,5' }],
+      workout: { split: 'gzclp', type: 'd1', sets: { squat: [{ kg: 'abc', reps: '12kg' }] } },
+    });
+    expect(d?.workout?.sets['squat']).toEqual([{ kg: null, reps: null }]);
+    expect(d?.foods).toEqual([{ name: 'Egg', kcal: 0, p: 6.5, c: 0, f: 0 }]);
+    expect(normalizeDay({ date: '2026-12-07', weight: 'heavy' })?.weight).toBeNull();
   });
 
   it('knows when a day has data', () => {

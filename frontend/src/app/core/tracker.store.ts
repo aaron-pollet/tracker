@@ -1,95 +1,47 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { computed, DestroyRef, inject, Injectable, signal, WritableSignal } from '@angular/core';
+import { computed, DestroyRef, inject, Injectable, signal } from '@angular/core';
 import { firstValueFrom, Observable, timeout } from 'rxjs';
+import { ApiService } from './api.service';
+import { AuthService } from './auth.service';
+import { backupJson, parseBackup } from './backup';
+import { readJson, STORAGE, writeJson } from './browser';
 import { addDays, todayStr } from './dates';
 import { Day, Days, emptyDay, hasData, normalizeDay } from './day.model';
-import { ApiService } from './api.service';
-import { cleanExtras, EXTRA_MAX, ExtraExercise, workoutKey } from './exercises';
-import { AuthService } from './auth.service';
-import { DEFAULT_SPLIT, findSplit, isSplitId } from './splits';
+import {
+  cleanExtras,
+  cleanNote,
+  cleanNotes,
+  EXTRA_MAX,
+  ExtraExercise,
+  isNoteKey,
+  workoutKey,
+} from './exercises';
+import { LocalDoc } from './local-doc';
 import { SettingsService } from './settings.service';
+import { DEFAULT_SPLIT, findSplit, isSplitId } from './splits';
 
 export type SyncState =
   'local' | 'syncing' | 'waking' | 'synced' | 'offline' | 'unauthorized' | 'error';
 
-const DAYS_KEY = 'tracker-days-v1';
-const DIRTY_KEY = 'tracker-dirty-v1';
-const PREFS_KEY = 'tracker-prefs-v1';
-const NOTES_KEY = 'tracker-notes-v1';
-const EXTRAS_KEY = 'tracker-extras-v1';
-const NOTE_MAX = 300;
-const NOTE_KEY = /^[A-Za-z0-9-]{1,40}\/[A-Za-z0-9-]{1,40}\/[A-Za-z0-9-]{1,40}$/;
 const DEBOUNCE_MS = 600;
 const WAKING_AFTER_MS = 3000;
 const REQUEST_TIMEOUT_MS = 90_000; // Render's free tier can take ~1 min to wake
 const RETRY_MS = 30_000;
+/** How often to check whether midnight has passed while the app stays open. */
+const DAY_CHECK_MS = 60_000;
+const UNAUTHORIZED = 401;
+/** HttpClient's status when there was no response at all. */
+const NO_RESPONSE = 0;
 
-function read<T>(key: string, fallback: T): T {
-  try {
-    return JSON.parse(localStorage.getItem(key) || 'null') ?? fallback;
-  } catch {
-    return fallback;
-  }
-}
-function write(key: string, value: unknown) {
-  try {
-    localStorage.setItem(key, JSON.stringify(value));
-  } catch {
-    /* storage full or blocked */
-  }
-}
-
-/** Keeps only well-formed, non-empty notes. */
-function cleanNotes(raw: unknown): Record<string, string> {
-  const out: Record<string, string> = {};
-  if (raw && typeof raw === 'object') {
-    for (const [k, v] of Object.entries(raw)) {
-      const text = typeof v === 'string' ? v.trim().slice(0, NOTE_MAX) : '';
-      if (NOTE_KEY.test(k) && text) out[k] = text;
-    }
-  }
-  return out;
-}
-
-/**
- * A small value (the active split, the notes, the extras) kept on this device and synced to the server as a
- * whole (PUT replaces it).
- * Edits mark it dirty until the server confirms them; while dirty, the server's copy doesn't overwrite it.
- */
-class LocalDoc<T> {
-  readonly value: WritableSignal<T>;
-  dirty: boolean;
-
-  constructor(
-    private readonly key: string,
-    private readonly field: string,
-    readonly clean: (raw: unknown) => T,
-  ) {
-    const stored = read<Record<string, unknown>>(this.key, {});
-    this.value = signal(clean(stored[field]));
-    this.dirty = !!stored['dirty'];
-  }
-
-  save() {
-    write(this.key, { [this.field]: this.value(), dirty: this.dirty });
-  }
-
-  change(next: T) {
-    this.value.set(next);
-    this.dirty = true;
-    this.save();
-  }
-
-  /** Takes the server's copy unless there are local edits it hasn't confirmed yet. */
-  pull(raw: unknown) {
-    if (this.dirty) return;
-    this.value.set(this.clean(raw));
-    this.save();
-  }
+/** The sync state after a failed request with this HTTP status. */
+function syncStateFor(status: number): SyncState {
+  if (status === UNAUTHORIZED) return 'unauthorized';
+  if (status === NO_RESPONSE) return 'offline';
+  return 'error';
 }
 
 function loadDays(): Days {
-  const raw = read<Record<string, unknown>>(DAYS_KEY, {});
+  const raw = readJson<Record<string, unknown>>(STORAGE.days, {});
   const out: Days = {};
   for (const [k, v] of Object.entries(raw)) {
     const d = normalizeDay(v, k);
@@ -110,12 +62,15 @@ export class TrackerStore {
   private readonly auth = inject(AuthService);
 
   readonly days = signal<Days>(loadDays());
-  readonly cur = signal(todayStr());
+  /** Today's date; moves on at midnight while the app is open. */
+  readonly today = signal(todayStr());
+  /** The date on screen. */
+  readonly cur = signal(this.today());
   readonly sync = signal<SyncState>('local');
   readonly lastSynced = signal<Date | null>(null);
 
   /** date -> edit counter; a PUT only clears the flag if no newer edit happened meanwhile. */
-  private readonly dirty: Record<string, number> = read(DIRTY_KEY, {});
+  private readonly dirty: Record<string, number> = readJson(STORAGE.dirty, {});
   readonly pending = signal(Object.keys(this.dirty).length);
   private readonly timers = new Map<string, ReturnType<typeof setTimeout>>();
   private readonly chains = new Map<string, Promise<boolean>>();
@@ -123,31 +78,37 @@ export class TrackerStore {
   private syncing: Promise<void> | null = null;
 
   /** Active workout split. Changed locally first, pushed when the server is reachable. */
-  private readonly splitDoc = new LocalDoc(PREFS_KEY, 'activeSplit', (raw) =>
+  private readonly splitDoc = new LocalDoc(STORAGE.prefs, 'activeSplit', (raw) =>
     isSplitId(raw) ? raw : DEFAULT_SPLIT,
   );
   readonly activeSplitId = this.splitDoc.value.asReadonly();
   readonly activeSplit = computed(() => findSplit(this.activeSplitId()));
 
   /** Standing notes on exercises ("split/workout/slot" -> text). */
-  private readonly notesDoc = new LocalDoc(NOTES_KEY, 'notes', cleanNotes);
+  private readonly notesDoc = new LocalDoc(STORAGE.notes, 'notes', cleanNotes);
   readonly notes = this.notesDoc.value.asReadonly();
 
   /** Exercises you added to a split's workout ("split/workout" -> extras). */
-  private readonly extrasDoc = new LocalDoc(EXTRAS_KEY, 'extras', cleanExtras);
+  private readonly extrasDoc = new LocalDoc(STORAGE.extras, 'extras', cleanExtras);
   readonly extras = this.extrasDoc.value.asReadonly();
 
   readonly curDay = computed(() => this.days()[this.cur()] ?? emptyDay(this.cur()));
-  readonly isToday = computed(() => this.cur() === todayStr());
+  readonly isToday = computed(() => this.cur() === this.today());
 
   constructor() {
-    const onVisible = () => document.visibilityState === 'visible' && this.syncAll();
+    const onVisible = () => {
+      if (document.visibilityState !== 'visible') return;
+      this.refreshToday();
+      this.syncAll();
+    };
     const onOnline = () => this.syncAll();
     document.addEventListener('visibilitychange', onVisible);
     window.addEventListener('online', onOnline);
+    const dayCheck = setInterval(() => this.refreshToday(), DAY_CHECK_MS);
     inject(DestroyRef).onDestroy(() => {
       document.removeEventListener('visibilitychange', onVisible);
       window.removeEventListener('online', onOnline);
+      clearInterval(dayCheck);
       this.timers.forEach(clearTimeout);
       if (this.retryTimer) clearTimeout(this.retryTimer);
     });
@@ -155,14 +116,27 @@ export class TrackerStore {
   }
 
   /* ---------- navigation ---------- */
+  /** Moves the date on screen by `n` days. */
   shift(n: number) {
     this.cur.update((s) => addDays(s, n));
   }
+
   goToday() {
-    this.cur.set(todayStr());
+    this.refreshToday();
+    this.cur.set(this.today());
+  }
+
+  /** After midnight: today moves on, and so does the screen if it was showing today. */
+  private refreshToday() {
+    const now = todayStr();
+    const was = this.today();
+    if (now === was) return;
+    if (this.cur() === was) this.cur.set(now);
+    this.today.set(now);
   }
 
   /* ---------- edits ---------- */
+  /** The stored day, or an empty one. */
   day(s: string): Day {
     return this.days()[s] ?? emptyDay(s);
   }
@@ -172,57 +146,45 @@ export class TrackerStore {
     const d = structuredClone(this.day(s));
     fn(d);
     this.days.update((all) => ({ ...all, [s]: d }));
-    write(DAYS_KEY, this.days());
+    writeJson(STORAGE.days, this.days());
     this.markDirty(s);
   }
 
-  /** Merges imported days over local ones and syncs them. Returns how many were imported. */
+  /** Merges a backup file over local data and syncs it. Returns how many days were imported. */
   importDays(raw: unknown): number {
-    const src = Array.isArray(raw)
-      ? raw
-      : raw && typeof raw === 'object'
-        ? Object.values((raw as any).days ?? raw)
-        : [];
-    const incoming = src.map((v) => normalizeDay(v)).filter((d): d is Day => !!d);
-    if (!incoming.length) return 0;
-    const split = (raw as any)?.activeSplit;
-    if (isSplitId(split)) this.setActiveSplit(split);
-    const notes = cleanNotes((raw as any)?.notes);
-    if (Object.keys(notes).length) {
-      this.notesDoc.change({ ...this.notes(), ...notes });
+    const backup = parseBackup(raw);
+    if (!backup.days.length) return 0;
+    if (backup.activeSplit) this.setActiveSplit(backup.activeSplit);
+    if (Object.keys(backup.notes).length) {
+      this.notesDoc.change({ ...this.notes(), ...backup.notes });
       this.pushNotes();
     }
-    const extras = cleanExtras((raw as any)?.extras);
-    if (Object.keys(extras).length) {
-      this.extrasDoc.change({ ...this.extras(), ...extras });
+    if (Object.keys(backup.extras).length) {
+      this.extrasDoc.change({ ...this.extras(), ...backup.extras });
       this.pushExtras();
     }
     this.days.update((all) => {
       const next = { ...all };
-      incoming.forEach((d) => (next[d.date] = d));
+      backup.days.forEach((d) => (next[d.date] = d));
       return next;
     });
-    write(DAYS_KEY, this.days());
-    incoming.forEach((d) => this.markDirty(d.date));
-    return incoming.length;
+    writeJson(STORAGE.days, this.days());
+    backup.days.forEach((d) => this.markDirty(d.date));
+    return backup.days.length;
   }
 
+  /** Everything, as a backup file's JSON. */
   exportJson(): string {
-    return JSON.stringify(
-      {
-        app: 'tracker',
-        version: 2,
-        exportedAt: new Date().toISOString(),
-        activeSplit: this.activeSplitId(),
-        notes: this.notes(),
-        extras: this.extras(),
-        days: this.days(),
-      },
-      null,
-      2,
-    );
+    const data = {
+      activeSplit: this.activeSplitId(),
+      notes: this.notes(),
+      extras: this.extras(),
+      days: this.days(),
+    };
+    return backupJson(data, new Date());
   }
 
+  /** Makes a split the active one, here and on the server. */
   setActiveSplit(id: string) {
     if (!isSplitId(id) || id === this.activeSplitId()) return;
     this.splitDoc.change(id);
@@ -231,8 +193,8 @@ export class TrackerStore {
 
   /** Sets or (with empty text) removes the note on one exercise slot. */
   setNote(key: string, text: string) {
-    if (!NOTE_KEY.test(key)) return;
-    const value = text.trim().slice(0, NOTE_MAX);
+    if (!isNoteKey(key)) return;
+    const value = cleanNote(text);
     if ((this.notes()[key] ?? '') === value) return;
     const next = { ...this.notes() };
     if (value) next[key] = value;
@@ -281,6 +243,7 @@ export class TrackerStore {
     return this.pushDoc(this.extrasDoc, (extras) => this.api.putExtras({ extras }));
   }
 
+  /** PUTs a synced document if it has local edits. Resolves true when it's in step with the server. */
   private async pushDoc<T>(
     doc: LocalDoc<T>,
     put: (value: T) => Observable<unknown>,
@@ -293,10 +256,7 @@ export class TrackerStore {
     const sent = doc.value();
     try {
       await this.request(put(sent));
-      if (doc.value() === sent) {
-        doc.dirty = false;
-        doc.save();
-      }
+      doc.confirm(sent);
       this.succeeded();
       return true;
     } catch (e) {
@@ -317,7 +277,7 @@ export class TrackerStore {
   }
 
   private saveDirty() {
-    write(DIRTY_KEY, this.dirty);
+    writeJson(STORAGE.dirty, this.dirty);
     this.pending.set(Object.keys(this.dirty).length);
   }
 
@@ -395,7 +355,7 @@ export class TrackerStore {
       });
       return next;
     });
-    write(DAYS_KEY, this.days());
+    writeJson(STORAGE.days, this.days());
     // Days that only exist on this device (logged before the server was set up) get pushed.
     for (const [k, d] of Object.entries(this.days())) {
       if (!remote.has(k) && this.dirty[k] === undefined && hasData(d)) this.markDirty(k);
@@ -419,10 +379,13 @@ export class TrackerStore {
   }
 
   private failed(e: unknown) {
-    const status = e instanceof HttpErrorResponse ? e.status : 0;
-    this.sync.set(status === 401 ? 'unauthorized' : status === 0 ? 'offline' : 'error');
-    if (status === 401) this.auth.expire(); // back to the sign-in screen; unsynced days stay queued
-    if (status !== 401 && !this.retryTimer) {
+    const status = e instanceof HttpErrorResponse ? e.status : NO_RESPONSE;
+    this.sync.set(syncStateFor(status));
+    if (status === UNAUTHORIZED) {
+      this.auth.expire(); // back to the sign-in screen; unsynced days stay queued
+      return;
+    }
+    if (!this.retryTimer) {
       this.retryTimer = setTimeout(() => {
         this.retryTimer = null;
         this.syncAll();

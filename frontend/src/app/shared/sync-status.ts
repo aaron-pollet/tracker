@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/c
 import { RouterLink } from '@angular/router';
 import { TrackerStore } from '../core/tracker.store';
 
+/** One line saying whether your entries have reached the server. */
 @Component({
   selector: 'app-sync-status',
   changeDetection: ChangeDetectionStrategy.OnPush,

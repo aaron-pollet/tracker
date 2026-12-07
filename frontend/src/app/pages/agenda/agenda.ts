@@ -1,9 +1,9 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
-import { monthGrid, summarize } from '../../core/agenda';
-import { fmtDay, fromStr, todayStr } from '../../core/dates';
-import { hasData } from '../../core/day.model';
-import { r0, workoutDone } from '../../core/day-math';
+import { calendarDay, monthGrid, monthStats, summarize } from '../../core/agenda';
+import { addMonths, fmtDay, fmtMonth, fromStr } from '../../core/dates';
+import { emptyDay } from '../../core/day.model';
+import { r0 } from '../../core/day-math';
 import { targetFor } from '../../core/plan';
 import { TrackerStore } from '../../core/tracker.store';
 
@@ -37,7 +37,7 @@ const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
                 type="button"
                 class="cal-day"
                 role="gridcell"
-                [class.today]="cell.date === today"
+                [class.today]="cell.date === store.today()"
                 [class.sel]="cell.date === selected()"
                 [class.empty]="!cell.any"
                 [attr.aria-label]="cell.label"
@@ -76,8 +76,9 @@ const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
         This month: {{ month().workouts }} workout{{ month().workouts === 1 ? '' : 's' }} · food on
         {{ month().foodDays }} day{{ month().foodDays === 1 ? '' : 's' }} ·
         {{ month().weighIns }} weigh-in{{ month().weighIns === 1 ? '' : 's' }}
-        @if (month().avgWeight != null) {
-          · avg {{ month().avgWeight!.toFixed(1) }} kg
+        @let avg = month().avgWeight;
+        @if (avg !== null) {
+          · avg {{ avg.toFixed(1) }} kg
         }
       </p>
     </section>
@@ -90,7 +91,7 @@ const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
             Open this day
           </button>
         </h2>
-        @if (!s.weight && !s.food && !s.workout && !s.tennis) {
+        @if (s.empty) {
           <p class="note m0">Nothing logged on this day.</p>
         }
         @if (s.weight) {
@@ -135,10 +136,9 @@ const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
   `,
 })
 export class Agenda {
-  private readonly store = inject(TrackerStore);
+  protected readonly store = inject(TrackerStore);
   private readonly router = inject(Router);
 
-  protected readonly today = todayStr();
   protected readonly weekdays = WEEKDAYS;
   protected readonly fmtDay = fmtDay;
   protected readonly r0 = r0;
@@ -147,77 +147,40 @@ export class Agenda {
   protected readonly monthStart = signal(this.store.cur().slice(0, 8) + '01');
   protected readonly selected = signal(this.store.cur());
 
-  protected readonly monthLabel = computed(() =>
-    fromStr(this.monthStart()).toLocaleDateString('en-GB', { month: 'long', year: 'numeric' }),
-  );
+  protected readonly monthLabel = computed(() => fmtMonth(this.monthStart()));
 
   protected readonly grid = computed(() => {
     const d = fromStr(this.monthStart());
     const days = this.store.days();
     return monthGrid(d.getFullYear(), d.getMonth()).map((week) =>
-      week.map((date) => {
-        if (!date) return null;
-        const day = days[date];
-        const workout = workoutDone(day);
-        const food = !!day?.foods.length;
-        const weight = day?.weight != null;
-        const tennis = !!day?.tennis;
-        const done = [
-          workout && 'workout',
-          food && 'food',
-          weight && 'weight',
-          tennis && 'tennis',
-        ].filter(Boolean);
-        return {
-          date,
-          n: Number(date.slice(8)),
-          workout,
-          food,
-          weight,
-          tennis,
-          any: hasData(day),
-          label: `${fmtDay(date)}: ${done.length ? done.join(', ') : 'nothing logged'}`,
-        };
-      }),
+      week.map((date) => (date ? calendarDay(date, days[date]) : null)),
     );
   });
 
   protected readonly month = computed(() => {
-    const cells = this.grid()
+    const dates = this.grid()
       .flat()
-      .filter((c) => !!c);
-    const days = this.store.days();
-    const weights = cells.map((c) => days[c.date]?.weight).filter((w): w is number => w != null);
-    return {
-      workouts: cells.filter((c) => c.workout).length,
-      foodDays: cells.filter((c) => c.food).length,
-      weighIns: weights.length,
-      avgWeight: weights.length ? weights.reduce((a, b) => a + b, 0) / weights.length : null,
-    };
+      .flatMap((c) => (c ? [c.date] : []));
+    return monthStats(this.store.days(), dates);
   });
 
   protected readonly summary = computed(() => {
     const date = this.selected();
-    const day = this.store.days()[date];
-    return day
-      ? summarize(day, this.store.extras())
-      : { date, weight: null, food: null, workout: null, tennis: false };
+    return summarize(this.store.days()[date] ?? emptyDay(date), this.store.extras());
   });
 
   protected target(date: string) {
     return targetFor(date).kcal;
   }
 
-  shiftMonth(n: number) {
-    const d = fromStr(this.monthStart());
-    d.setMonth(d.getMonth() + n, 1);
-    const start = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-01`;
+  protected shiftMonth(n: number) {
+    const start = addMonths(this.monthStart(), n);
     this.monthStart.set(start);
     if (!this.selected().startsWith(start.slice(0, 8))) this.selected.set(start);
   }
 
   /** Jump to the day in the regular screens, to look closer or edit. */
-  open(date: string) {
+  protected open(date: string) {
     this.store.cur.set(date);
     this.router.navigate(['/today']);
   }

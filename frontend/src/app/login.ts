@@ -17,6 +17,9 @@ const MESSAGES: Record<AuthError, string> = {
   expired: 'Your session has expired. Sign in again.',
 };
 
+/** After this long, say the server may be waking up. */
+const SLOW_AFTER_MS = 3000;
+
 /** The only thing shown until you're signed in. */
 @Component({
   selector: 'app-login',
@@ -109,17 +112,17 @@ export class Login {
   protected readonly slow = signal(false);
   protected readonly message = computed(() => {
     const e = this.auth.error();
-    return e ? (MESSAGES[e] ?? MESSAGES.unavailable) : null;
+    return e ? MESSAGES[e] : null;
   });
 
-  async submit(e: Event) {
+  protected async submit(e: Event) {
     e.preventDefault();
     if (this.busy()) return;
     const form = new FormData(e.target as HTMLFormElement);
     const field = (name: string) => String(form.get(name) ?? '');
     if (form.has('apiUrl')) this.settings.saveApiUrl(field('apiUrl'));
     this.busy.set(true);
-    const slow = setTimeout(() => this.slow.set(true), 3000);
+    const slow = setTimeout(() => this.slow.set(true), SLOW_AFTER_MS);
     try {
       await this.auth.signIn(this.settings.apiUrl(), field('email').trim(), field('password'));
     } finally {

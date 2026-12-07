@@ -1,3 +1,4 @@
+import { MAX_SETS } from './day.model';
 import type { ExerciseOption, Slot, WorkoutDef } from './splits';
 
 /**
@@ -330,9 +331,32 @@ export function slotChoices(
   return { program: slot.options, similar };
 }
 
+/* ---------- standing notes ---------- */
+
+/** Longest note on an exercise (the API's limit). */
+export const NOTE_MAX = 300;
+const NOTE_KEY = /^[A-Za-z0-9-]{1,40}\/[A-Za-z0-9-]{1,40}\/[A-Za-z0-9-]{1,40}$/;
+
 /** Key for a standing note on one exercise slot of a split: "split/workout/slot". */
 export const noteKey = (split: string, workout: string, slot: string) =>
   `${split}/${workout}/${slot}`;
+
+export const isNoteKey = (key: string) => NOTE_KEY.test(key);
+
+/** A note as stored: trimmed and cut to NOTE_MAX; empty means "no note". */
+export const cleanNote = (text: unknown) =>
+  typeof text === 'string' ? text.trim().slice(0, NOTE_MAX) : '';
+
+/** Keeps only well-formed, non-empty notes. */
+export function cleanNotes(raw: unknown): Record<string, string> {
+  const out: Record<string, string> = {};
+  if (!raw || typeof raw !== 'object') return out;
+  for (const [k, v] of Object.entries(raw)) {
+    const text = cleanNote(v);
+    if (isNoteKey(k) && text) out[k] = text;
+  }
+  return out;
+}
 
 /* ---------- extra exercises ---------- */
 
@@ -344,7 +368,11 @@ export interface ExtraExercise {
   reps: string;
 }
 
+/** Most exercises you can add to one workout. */
 export const EXTRA_MAX = 15;
+/** Longest name and reps text of an added exercise (the API's limits). */
+export const EXTRA_NAME_MAX = 80;
+export const EXTRA_REPS_MAX = 20;
 const ID = /^[A-Za-z0-9-]{1,38}$/;
 const WORKOUT_KEY = /^[A-Za-z0-9-]{1,40}\/[A-Za-z0-9-]{1,40}$/;
 
@@ -354,22 +382,23 @@ export const workoutKey = (split: string, workout: string) => `${split}/${workou
 /** Slot id of an extra (for its note key); kept apart from the program's slot ids by the "x-" prefix. */
 export const extraSlotId = (exerciseId: string) => `x-${exerciseId}`;
 
+/** Custom ids are "c-" plus at most this much slug, which keeps them within the 38-character id limit. */
+const CUSTOM_SLUG_MAX = 30;
+
 /**
  * Id for an exercise you name yourself: "c-" plus a slug of the name, so the same name always gets the same
  * id and keeps one history.
  */
 export function customExerciseId(name: string): string {
-  const slug = name
-    .toLowerCase()
-    .normalize('NFKD')
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '')
-    .slice(0, 30)
+  const slug = foldText(name)
+    .trim()
+    .replace(/\s+/g, '-')
+    .slice(0, CUSTOM_SLUG_MAX)
     .replace(/-+$/, '');
   return slug ? `c-${slug}` : '';
 }
 
-/** Keeps only well-formed extras: valid ids, 1–20 sets, no duplicates, at most EXTRA_MAX per workout. */
+/** Keeps only well-formed extras: valid ids, 1–MAX_SETS sets, no duplicates, at most EXTRA_MAX per workout. */
 export function cleanExtras(raw: unknown): Record<string, ExtraExercise[]> {
   const out: Record<string, ExtraExercise[]> = {};
   if (!raw || typeof raw !== 'object') return out;
@@ -381,12 +410,12 @@ export function cleanExtras(raw: unknown): Record<string, ExtraExercise[]> {
       const id = String(x?.id ?? '');
       const name = String(x?.name ?? '')
         .trim()
-        .slice(0, 80);
+        .slice(0, EXTRA_NAME_MAX);
       const sets = Math.round(Number(x?.sets));
       const reps = String(x?.reps ?? '')
         .trim()
-        .slice(0, 20);
-      if (!ID.test(id) || seen.has(id) || !name || !(sets >= 1 && sets <= 20)) continue;
+        .slice(0, EXTRA_REPS_MAX);
+      if (!ID.test(id) || seen.has(id) || !name || !(sets >= 1 && sets <= MAX_SETS)) continue;
       seen.add(id);
       clean.push({ id, name, sets, reps });
     }

@@ -1,4 +1,4 @@
-import { monthGrid, summarize } from './agenda';
+import { calendarDay, monthGrid, monthStats, summarize } from './agenda';
 import { emptyDay } from './day.model';
 
 describe('agenda', () => {
@@ -67,5 +67,34 @@ describe('agenda', () => {
       workout: { split: 'gzclp', type: 'd1', sets: { squat: [{ kg: null, reps: null }] } },
     };
     expect(summarize(day, {}).workout).toBeNull();
+  });
+
+  it('marks an empty day as empty', () => {
+    expect(summarize(emptyDay('2026-12-12'), {}).empty).toBe(true);
+    expect(summarize({ ...emptyDay('2026-12-12'), tennis: true }, {}).empty).toBe(false);
+  });
+
+  it('builds calendar cells and month totals', () => {
+    const tennisDay = { ...emptyDay('2026-12-09'), tennis: true, weight: 104 };
+    expect(calendarDay('2026-12-09', tennisDay)).toMatchObject({
+      n: 9,
+      weight: true,
+      tennis: true,
+      workout: false,
+      any: true,
+      label: 'Wednesday 9 Dec: weight, tennis',
+    });
+    expect(calendarDay('2026-12-10', undefined).label).toBe('Thursday 10 Dec: nothing logged');
+
+    const days = {
+      '2026-12-09': tennisDay,
+      '2026-12-10': { ...emptyDay('2026-12-10'), weight: 103 },
+    };
+    expect(monthStats(days, ['2026-12-09', '2026-12-10', '2026-12-11'])).toEqual({
+      workouts: 0,
+      foodDays: 0,
+      weighIns: 2,
+      avgWeight: 103.5,
+    });
   });
 });

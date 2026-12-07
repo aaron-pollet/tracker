@@ -27,7 +27,7 @@ function render() {
     fixture.detectChanges();
   };
   const store = TestBed.inject(TrackerStore);
-  return { el, type, fixture, weight: () => store.curDay().weight };
+  return { el, type, fixture, store, weight: () => store.curDay().weight };
 }
 
 afterEach(() => localStorage.clear());
@@ -60,5 +60,16 @@ describe('Today: morning weight', () => {
     type('');
     expect(weight()).toBeNull();
     expect(el.querySelector('[role=alert]')).toBeNull();
+  });
+
+  it('saves once when Enter fires both change and submit', () => {
+    const { el, fixture, store } = render();
+    const update = vi.spyOn(store, 'update');
+    const input = el.querySelector<HTMLInputElement>('#wIn')!;
+    input.value = '104,1';
+    input.dispatchEvent(new Event('change'));
+    el.querySelector<HTMLButtonElement>('form.weigh button[type=submit]')!.click();
+    fixture.detectChanges();
+    expect(update).toHaveBeenCalledTimes(1);
   });
 });

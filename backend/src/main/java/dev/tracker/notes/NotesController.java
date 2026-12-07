@@ -1,5 +1,6 @@
 package dev.tracker.notes;
 
+import dev.tracker.shared.Ids;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
@@ -16,10 +17,8 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api/notes")
 public class NotesController {
 
-    static final String KEY = "^[A-Za-z0-9-]{1,40}/[A-Za-z0-9-]{1,40}/[A-Za-z0-9-]{1,40}$";
-
     public record NotesDto(
-            @NotNull @Size(max = 500) Map<@Pattern(regexp = KEY) String, @NotNull @Size(max = 300) String> notes) {
+            @NotNull @Size(max = 500) Map<@Pattern(regexp = Ids.NOTE_KEY) String, @NotNull @Size(max = 300) String> notes) {
     }
 
     private final NotesService service;

@@ -1,13 +1,13 @@
 import { ChangeDetectionStrategy, Component, computed, inject, linkedSignal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { defaultOption, filled, suggestWorkout, workoutDone } from '../../core/day-math';
-import { extraSlotId, slotChoices, workoutKey } from '../../core/exercises';
-import { ExerciseOption, findSplit, findWorkout, Slot } from '../../core/splits';
+import { slotChoices, workoutKey } from '../../core/exercises';
+import { findSplit, findWorkout } from '../../core/splits';
 import { TrackerStore } from '../../core/tracker.store';
 import { clearWorkout, enterSet, isWorkout, removeExerciseSets } from '../../core/workout-session';
 import { AddExercise } from './add-exercise';
 import { ExerciseCard, SetInput } from './exercise-card';
-import { ExerciseRow, exerciseRow, RowContext, slotChoiceIds } from './exercise-row';
+import { ExerciseRow, extraRow, programRow, RowContext, slotChoiceIds } from './exercise-row';
 import { WorkoutTimer } from './workout-timer';
 
 /** The Train tab: pick the day's workout, time it and log its sets. */
@@ -176,18 +176,14 @@ export class Train {
         const all = [...choices.program, ...choices.similar];
         const id = this.swaps()[slot.id] ?? defaultOption(ctx.days, ctx.date, all);
         const opt = all.find((o) => o.id === id) ?? choices.program[0];
-        return exerciseRow(ctx, slot, opt, choices);
+        return programRow(ctx, slot, opt, choices);
       }),
     );
   });
 
   protected readonly extras = computed(() => {
     const ctx = this.rowContext();
-    return this.extraDefs().map((x) => {
-      const opt: ExerciseOption = { id: x.id, name: x.name, sets: x.sets, reps: x.reps || '–' };
-      const slot: Slot = { id: extraSlotId(x.id), options: [opt] };
-      return exerciseRow(ctx, slot, opt, { program: [opt], similar: [] }, true);
-    });
+    return this.extraDefs().map((x) => extraRow(ctx, x));
   });
 
   /** Every exercise in this workout: the program's options, what's shown in each slot, and the extras. */

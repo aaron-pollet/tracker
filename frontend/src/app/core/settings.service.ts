@@ -1,5 +1,6 @@
 import { computed, inject, Injectable, signal } from '@angular/core';
 import { AuthService } from './auth.service';
+import { isLocalHost, readJson, STORAGE, writeJson } from './browser';
 
 /**
  * Production API URL, filled in after the Render deploy (e.g. https://tracker-api.onrender.com).
@@ -7,39 +8,26 @@ import { AuthService } from './auth.service';
  */
 export const PROD_API_URL = 'https://tracker-api-h1lg.onrender.com';
 
-const KEY = 'tracker-settings-v1';
-const isLocal = () => ['localhost', '127.0.0.1'].includes(location.hostname);
-
 interface Stored {
   apiUrl?: string;
 }
 
-function load(): Stored {
-  try {
-    return JSON.parse(localStorage.getItem(KEY) || '{}') || {};
-  } catch {
-    return {};
-  }
-}
-
+/** Device settings: which server to talk to, and whether the app can sync. */
 @Injectable({ providedIn: 'root' })
 export class SettingsService {
   private readonly auth = inject(AuthService);
-  private readonly stored = load();
+  private readonly stored = readJson<Stored>(STORAGE.settings, {});
 
   /** Falls back to the local backend when running on localhost. */
   readonly apiUrl = signal(
-    this.stored.apiUrl ?? (isLocal() ? 'http://localhost:8080' : PROD_API_URL),
+    this.stored.apiUrl ?? (isLocalHost() ? 'http://localhost:8080' : PROD_API_URL),
   );
   readonly token = this.auth.token;
   readonly configured = computed(() => !!this.apiUrl() && !!this.token());
 
+  /** Remembers the server URL (without a trailing slash). Storage blocked: it lasts for this visit. */
   saveApiUrl(apiUrl: string) {
     this.apiUrl.set(apiUrl.trim().replace(/\/+$/, ''));
-    try {
-      localStorage.setItem(KEY, JSON.stringify({ apiUrl: this.apiUrl() }));
-    } catch {
-      /* storage full or blocked: settings last for this session only */
-    }
+    writeJson(STORAGE.settings, { apiUrl: this.apiUrl() });
   }
 }

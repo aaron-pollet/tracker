@@ -12,9 +12,11 @@
     <meta name="apple-mobile-web-app-title" content="Tracker" />
     <script>
       // Apply the saved appearance before the first paint, so a manual choice never flashes the other theme.
+      // Key and values: STORAGE.theme in core/browser.ts and THEMES in core/theme.service.ts.
       try {
         var t = localStorage.getItem('tracker-theme-v1');
-        if (t === 'light' || t === 'dark' || t === 'neon') document.documentElement.dataset.theme = t;
+        if (t === 'light' || t === 'dark' || t === 'neon')
+          document.documentElement.dataset.theme = t;
       } catch (e) {}
     </script>
     <link rel="icon" type="image/png" href="icons/icon-192x192.png" />

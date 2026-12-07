@@ -9,6 +9,7 @@ export interface Totals {
   f: number;
 }
 
+/** Total energy and macros of a list of foods. */
 export const totals = (foods: Food[]): Totals =>
   foods.reduce((t, f) => ({ kcal: t.kcal + f.kcal, p: t.p + f.p, c: t.c + f.c, f: t.f + f.f }), {
     kcal: 0,
@@ -17,19 +18,27 @@ export const totals = (foods: Food[]): Totals =>
     f: 0,
   });
 
-/** Average of the weigh-ins in the 7 days ending on `s`. */
+/** The average, or null for an empty list. */
+export const mean = (xs: number[]): number | null =>
+  xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null;
+
+/** Weigh-ins are averaged over this many days: daily weight swings with water and food. */
+export const AVG_DAYS = 7;
+
+/** Average of the weigh-ins in the AVG_DAYS days ending on `s`. */
 export function avgWeight(days: Days, s: string): number | null {
   const ws: number[] = [];
-  for (let i = 0; i < 7; i++) {
+  for (let i = 0; i < AVG_DAYS; i++) {
     const w = days[addDays(s, -i)]?.weight;
-    if (w) ws.push(w);
+    if (w != null) ws.push(w);
   }
-  return ws.length ? ws.reduce((a, b) => a + b, 0) / ws.length : null;
+  return mean(ws);
 }
 
+/** The most recent weigh-in. */
 export function latestWeight(days: Days): { date: string; w: number } | null {
   const ks = Object.keys(days)
-    .filter((k) => days[k].weight)
+    .filter((k) => days[k].weight != null)
     .sort();
   const k = ks.at(-1);
   return k ? { date: k, w: days[k].weight! } : null;
@@ -48,6 +57,7 @@ export function suggestWorkout(days: Days, s: string, split: Split): WorkoutDef 
   return split.workouts[(i + 1) % split.workouts.length];
 }
 
+/** Whether a set has anything typed in. */
 export const filled = (x: SetEntry | undefined) => !!x && (x.kg != null || x.reps != null);
 
 /** There's no fixed schedule: a day is a workout day once at least one set is logged. */
@@ -97,32 +107,39 @@ export function defaultOption(days: Days, s: string, options: ExerciseOption[]):
   return best?.id ?? options[0].id;
 }
 
-/** Up to 10 distinct foods, most recently logged first. */
+/** How many foods the "tap to add again" list offers. */
+export const RECENT_FOODS = 10;
+
+/** Up to RECENT_FOODS distinct foods, most recently logged first. */
 export function recentFoods(days: Days): Food[] {
   const out: Food[] = [];
   const seen = new Set<string>();
   for (const k of Object.keys(days).sort().reverse()) {
     for (const f of days[k].foods.slice().reverse()) {
       const key = f.name.trim().toLowerCase();
-      if (key && !seen.has(key) && out.length < 10) {
-        seen.add(key);
-        out.push(f);
-      }
+      if (!key || seen.has(key)) continue;
+      seen.add(key);
+      out.push(f);
+      if (out.length === RECENT_FOODS) return out;
     }
   }
   return out;
 }
 
-/** "Last (1 Dec): 50kg×7, BW×10", or a first-time hint. */
-export function lastSetsLabel(last: { date: string; sets: SetEntry[] } | null): string {
-  if (!last) return 'First time: start light, 3–4 reps in reserve.';
-  const sets = last.sets
+/** The filled sets in short form: "50kg×7, BW×10" (BW: body weight, no kg entered). */
+export const setsText = (sets: SetEntry[]) =>
+  sets
     .filter(filled)
     .map((x) => `${x.kg != null ? x.kg + 'kg' : 'BW'}×${x.reps ?? '–'}`)
     .join(', ');
-  return `Last (${fmtShort(last.date)}): ${sets}`;
+
+/** "Last (1 Dec): 50kg×7, BW×10", or a first-time hint. */
+export function lastSetsLabel(last: { date: string; sets: SetEntry[] } | null): string {
+  if (!last) return 'First time: start light, 3–4 reps in reserve.';
+  return `Last (${fmtShort(last.date)}): ${setsText(last.sets)}`;
 }
 
+/** Rounded, with thousands separators: "1,950". */
 export const r0 = (n: number) => Math.round(n).toLocaleString('en-GB');
 
 /** Elapsed time as m:ss, or h:mm:ss from an hour. */

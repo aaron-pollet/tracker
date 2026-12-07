@@ -1,20 +1,20 @@
 import { Injectable, signal } from '@angular/core';
+import { readText, removeKeys, STORAGE, writeText } from './browser';
 
 /** Appearances you can pick; every one but "system" is a `data-theme` value in styles.scss. */
-export const THEMES = ['system', 'light', 'dark', 'neon'] as const;
-export type Theme = (typeof THEMES)[number];
+export const THEMES = [
+  { id: 'system', label: 'System' },
+  { id: 'light', label: 'Light' },
+  { id: 'dark', label: 'Dark' },
+  { id: 'neon', label: 'Neon' },
+] as const;
+export type Theme = (typeof THEMES)[number]['id'];
 
-const KEY = 'tracker-theme-v1';
-
-const isTheme = (t: unknown): t is Theme => THEMES.includes(t as Theme);
+const isTheme = (t: unknown): t is Theme => THEMES.some((x) => x.id === t);
 
 function load(): Theme {
-  try {
-    const t = localStorage.getItem(KEY);
-    return isTheme(t) ? t : 'system';
-  } catch {
-    return 'system';
-  }
+  const t = readText(STORAGE.theme);
+  return isTheme(t) ? t : 'system';
 }
 
 /**
@@ -25,16 +25,16 @@ function load(): Theme {
 export class ThemeService {
   readonly theme = signal<Theme>(load());
 
+  /** Applies and remembers an appearance (storage blocked: it lasts until the app is closed). */
   set(theme: Theme) {
     this.theme.set(theme);
     const root = document.documentElement;
-    if (theme === 'system') delete root.dataset['theme'];
-    else root.dataset['theme'] = theme;
-    try {
-      if (theme === 'system') localStorage.removeItem(KEY);
-      else localStorage.setItem(KEY, theme);
-    } catch {
-      /* storage blocked: applies until the app is closed */
+    if (theme === 'system') {
+      delete root.dataset['theme'];
+      removeKeys(STORAGE.theme);
+    } else {
+      root.dataset['theme'] = theme;
+      writeText(STORAGE.theme, theme);
     }
   }
 }

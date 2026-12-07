@@ -2,7 +2,10 @@ package dev.tracker.day;
 
 import jakarta.validation.Valid;
 import java.time.LocalDate;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.function.Function;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.format.annotation.DateTimeFormat.ISO;
 import org.springframework.http.HttpStatus;
@@ -17,6 +20,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 
+/** The day log over HTTP; maps {@link DayDto} to and from the service's records. */
 @RestController
 @RequestMapping("/api/days")
 public class DayController {
@@ -31,12 +35,12 @@ public class DayController {
     @GetMapping
     public List<DayDto> list(@RequestParam(required = false) @DateTimeFormat(iso = ISO.DATE) LocalDate from,
                              @RequestParam(required = false) @DateTimeFormat(iso = ISO.DATE) LocalDate to) {
-        return service.list(from, to);
+        return service.list(from, to).stream().map(DayController::toDto).toList();
     }
 
     @GetMapping("/{date}")
     public DayDto get(@PathVariable @DateTimeFormat(iso = ISO.DATE) LocalDate date) {
-        return service.get(date).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+        return service.get(date).map(DayController::toDto).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
     }
 
     @PutMapping("/{date}")
@@ -45,11 +49,39 @@ public class DayController {
         if (!date.equals(body.date())) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Path date and body date differ");
         }
-        return service.put(body);
+        return toDto(service.put(fromDto(body)));
     }
 
     @DeleteMapping("/{date}")
     public ResponseEntity<Void> delete(@PathVariable @DateTimeFormat(iso = ISO.DATE) LocalDate date) {
         return service.delete(date) ? ResponseEntity.noContent().build() : ResponseEntity.notFound().build();
+    }
+
+    private static DayDto toDto(DayService.Day d) {
+        List<DayDto.Food> foods = d.foods().stream()
+                .map(f -> new DayDto.Food(f.name(), f.kcal(), f.protein(), f.carbs(), f.fat()))
+                .toList();
+        DayService.Workout w = d.workout();
+        DayDto.Workout workout = w == null ? null : new DayDto.Workout(w.split(), w.type(),
+                mapSets(w.sets(), s -> new DayDto.SetEntry(s.kg(), s.reps())), w.startedAt(), w.finishedAt());
+        return new DayDto(d.date(), d.weight(), d.tennis(), foods, workout);
+    }
+
+    private static DayService.Day fromDto(DayDto d) {
+        List<DayService.Food> foods = d.foods().stream()
+                .map(f -> new DayService.Food(f.name(), f.kcal(), f.p(), f.c(), f.f()))
+                .toList();
+        DayDto.Workout w = d.workout();
+        DayService.Workout workout = w == null ? null : new DayService.Workout(w.split(), w.type(),
+                mapSets(w.sets(), s -> s == null ? null : new DayService.SetEntry(s.kg(), s.reps())),
+                w.startedAt(), w.finishedAt());
+        return new DayService.Day(d.date(), d.weight(), d.tennis(), foods, workout);
+    }
+
+    /** Maps every set, keeping exercise order and set positions (Stream.toList keeps nulls). */
+    private static <A, B> Map<String, List<B>> mapSets(Map<String, List<A>> sets, Function<A, B> f) {
+        Map<String, List<B>> out = new LinkedHashMap<>();
+        sets.forEach((id, list) -> out.put(id, list.stream().map(f).toList()));
+        return out;
     }
 }

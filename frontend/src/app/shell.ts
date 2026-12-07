@@ -1,9 +1,17 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
-import { fmtDay } from './core/dates';
-import { targetFor, WEEKS } from './core/plan';
+import { fmtDay, fmtWeekdayShort } from './core/dates';
+import { START, targetFor, WEEKS } from './core/plan';
 import { TrackerStore } from './core/tracker.store';
 import { SyncStatus } from './shared/sync-status';
+
+/** Where a date falls in the plan, for the header. */
+function planPhase(s: string): string {
+  const t = targetFor(s);
+  if (t.pre) return `Plan starts ${fmtWeekdayShort(START)}`;
+  if (t.done) return 'Goal phase done · maintenance';
+  return `Week ${t.week} of ${WEEKS}`;
+}
 
 /** Signed-in layout: sticky date bar on top, routed page in the middle, tab bar fixed to the bottom. */
 @Component({
@@ -13,14 +21,18 @@ import { SyncStatus } from './shared/sync-status';
   template: `
     <header class="bar">
       <div class="bar-in">
-        <button class="iconbtn" (click)="store.shift(-1)" aria-label="Previous day">&#8249;</button>
+        <button class="iconbtn" type="button" (click)="store.shift(-1)" aria-label="Previous day">
+          &#8249;
+        </button>
         <h1>
           {{ title() }}<small>{{ subtitle() }}</small>
         </h1>
         @if (!store.isToday()) {
-          <button class="todaybtn" (click)="store.goToday()">Today</button>
+          <button class="todaybtn" type="button" (click)="store.goToday()">Today</button>
         }
-        <button class="iconbtn" (click)="store.shift(1)" aria-label="Next day">&#8250;</button>
+        <button class="iconbtn" type="button" (click)="store.shift(1)" aria-label="Next day">
+          &#8250;
+        </button>
         <a class="iconbtn" routerLink="/settings" aria-label="Settings">
           <svg viewBox="0 0 24 24" class="ico">
             <circle cx="12" cy="12" r="3" />
@@ -76,12 +88,6 @@ export class Shell {
 
   protected readonly subtitle = computed(() => {
     const s = this.store.cur();
-    const t = targetFor(s);
-    const phase = t.pre
-      ? 'Plan starts Mon 7 Dec'
-      : t.done
-        ? 'Goal phase done · maintenance'
-        : `Week ${t.week} of ${WEEKS}`;
-    return `${fmtDay(s)} · ${phase}`;
+    return `${fmtDay(s)} · ${planPhase(s)}`;
   });
 }

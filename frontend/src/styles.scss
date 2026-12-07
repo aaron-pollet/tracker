@@ -114,7 +114,8 @@ header.bar {
   z-index: 5;
   background: var(--surface);
   border-bottom: 1px solid var(--line);
-  padding: 10px max(16px, env(safe-area-inset-right, 0px)) 10px max(16px, env(safe-area-inset-left, 0px));
+  padding: 10px max(16px, env(safe-area-inset-right, 0px)) 10px
+    max(16px, env(safe-area-inset-left, 0px));
 }
 .bar-in {
   max-width: 560px;
@@ -180,8 +181,8 @@ header.bar {
 
 /* ---------- layout ---------- */
 main {
-  padding: 16px max(16px, env(safe-area-inset-right, 0px)) calc(96px + env(safe-area-inset-bottom, 0px))
-    max(16px, env(safe-area-inset-left, 0px));
+  padding: 16px max(16px, env(safe-area-inset-right, 0px))
+    calc(96px + env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px));
 }
 .wrap {
   max-width: 560px;
@@ -1044,8 +1045,7 @@ textarea.note-in {
 [data-theme='neon'] body {
   background:
     radial-gradient(120% 60% at 50% 115%, rgba(255, 79, 163, 0.28), transparent 60%),
-    radial-gradient(90% 50% at 100% 0%, rgba(51, 230, 200, 0.14), transparent 60%),
-    var(--bg);
+    radial-gradient(90% 50% at 100% 0%, rgba(51, 230, 200, 0.14), transparent 60%), var(--bg);
   background-attachment: fixed;
 }
 [data-theme='neon'] header.bar,

@@ -1,6 +1,6 @@
-import { addDays, fromStr, toStr } from './dates';
-import { Day } from './day.model';
-import { duration, filled, timeOfDay, totals, workoutDone } from './day-math';
+import { addDays, fmtDay, fromStr, toStr } from './dates';
+import { Day, Days, hasData } from './day.model';
+import { duration, mean, setsText, timeOfDay, totals, workoutDone } from './day-math';
 import { baseId, EXERCISE_NAMES, ExtraExercise, workoutKey } from './exercises';
 import { findSplit, findWorkout, SPLITS } from './splits';
 
@@ -17,8 +17,11 @@ export function monthGrid(year: number, month: number): (string | null)[][] {
   return Array.from({ length: cells.length / 7 }, (_, w) => cells.slice(w * 7, w * 7 + 7));
 }
 
+/** What was logged on a day, ready to show. */
 export interface DaySummary {
   date: string;
+  /** Nothing at all was logged. */
+  empty: boolean;
   weight: number | null;
   food: { kcal: number; p: number; c: number; f: number; items: number } | null;
   workout: {
@@ -56,7 +59,7 @@ export function exerciseName(
     .replace(/^./, (c) => c.toUpperCase());
 }
 
-/** What was logged on a day, ready to show. */
+/** What was logged on a day, ready to show (an empty day for a date with no entry). */
 export function summarize(day: Day, extras: Record<string, ExtraExercise[]>): DaySummary {
   const t = totals(day.foods);
   let workout: DaySummary['workout'] = null;
@@ -71,21 +74,65 @@ export function summarize(day: Day, extras: Record<string, ExtraExercise[]>): Da
           ? `${duration(Date.parse(finishedAt) - Date.parse(startedAt))} (${timeOfDay(startedAt)}–${timeOfDay(finishedAt)})`
           : null,
       exercises: Object.entries(sets)
-        .filter(([, list]) => list.some(filled))
         .map(([id, list]) => ({
           name: exerciseName(id, split, type, extras),
-          sets: list
-            .filter(filled)
-            .map((x) => `${x.kg != null ? x.kg + 'kg' : 'BW'}×${x.reps ?? '–'}`)
-            .join(', '),
-        })),
+          sets: setsText(list),
+        }))
+        .filter((x) => x.sets),
     };
   }
+  const food = day.foods.length ? { ...t, items: day.foods.length } : null;
   return {
     date: day.date,
+    empty: day.weight == null && !food && !workout && !day.tennis,
     weight: day.weight,
-    food: day.foods.length ? { ...t, items: day.foods.length } : null,
+    food,
     workout,
     tennis: day.tennis,
+  };
+}
+
+/** One date in the month calendar: what to mark on it, and how a screen reader reads it. */
+export interface CalendarDay {
+  date: string;
+  /** Day of the month. */
+  n: number;
+  workout: boolean;
+  food: boolean;
+  weight: boolean;
+  tennis: boolean;
+  any: boolean;
+  label: string;
+}
+
+/** The calendar cell for a date. */
+export function calendarDay(date: string, day: Day | undefined): CalendarDay {
+  const marks = {
+    workout: workoutDone(day),
+    food: !!day?.foods.length,
+    weight: day?.weight != null,
+    tennis: !!day?.tennis,
+  };
+  const done = Object.entries(marks)
+    .filter(([, on]) => on)
+    .map(([what]) => what);
+  return {
+    date,
+    n: Number(date.slice(8)),
+    ...marks,
+    any: hasData(day),
+    label: `${fmtDay(date)}: ${done.length ? done.join(', ') : 'nothing logged'}`,
+  };
+}
+
+/** Totals for a month (or any set of dates). */
+export function monthStats(days: Days, dates: string[]) {
+  const logged = dates.map((d) => days[d]).filter((d): d is Day => !!d);
+  const weights = logged.map((d) => d.weight).filter((w): w is number => w != null);
+  return {
+    workouts: logged.filter(workoutDone).length,
+    foodDays: logged.filter((d) => d.foods.length).length,
+    weighIns: weights.length,
+    avgWeight: mean(weights),
   };
 }

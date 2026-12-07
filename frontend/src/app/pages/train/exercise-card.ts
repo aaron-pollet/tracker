@@ -1,9 +1,10 @@
 import { ChangeDetectionStrategy, Component, input, output, signal } from '@angular/core';
-import { SetEntry } from '../../core/day.model';
+import { MAX_SETS, SetEntry } from '../../core/day.model';
+import { NOTE_MAX } from '../../core/exercises';
 import { parseDecimal } from '../../core/numbers';
-import { MAX_SET_ROWS } from '../../core/workout-session';
 import { ExerciseRow } from './exercise-row';
 
+/** One value typed into a set row. */
 export interface SetInput {
   index: number;
   field: keyof SetEntry;
@@ -70,7 +71,7 @@ export interface SetInput {
       <textarea
         class="in note-in"
         rows="2"
-        maxlength="300"
+        [attr.maxlength]="noteMax"
         [attr.aria-label]="'Note for ' + s.opt.name"
         placeholder="e.g. No chin-up bar at my gym, doing lat pulldown instead"
         [value]="s.note"
@@ -122,7 +123,8 @@ export class ExerciseCard {
   readonly note = output<string>();
   readonly remove = output<void>();
 
-  protected readonly maxRows = MAX_SET_ROWS;
+  protected readonly maxRows = MAX_SETS;
+  protected readonly noteMax = NOTE_MAX;
   protected readonly editingNote = signal(false);
 
   protected enter(index: number, field: keyof SetEntry, e: Event) {

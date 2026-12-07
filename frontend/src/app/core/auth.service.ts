@@ -1,20 +1,22 @@
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { computed, inject, Injectable, InjectionToken, signal } from '@angular/core';
 import { firstValueFrom, timeout } from 'rxjs';
+import { isLocalHost, LOG_KEYS, readJson, removeKeys, STORAGE, writeJson } from './browser';
 
-const KEY = 'tracker-auth-v1';
-/** Everything the app keeps about your log on this device; removed on sign-out. */
-const DATA_KEYS = [
-  'tracker-days-v1',
-  'tracker-dirty-v1',
-  'tracker-prefs-v1',
-  'tracker-notes-v1',
-  'tracker-extras-v1',
-];
-const isLocal = () => ['localhost', '127.0.0.1'].includes(location.hostname);
 const SIGN_IN_TIMEOUT_MS = 90_000; // Render's free tier can take ~1 min to wake
 
+/** Why you aren't signed in. */
 export type AuthError = 'invalid' | 'throttled' | 'unavailable' | 'offline' | 'expired';
+
+/** Sign-in failures by HTTP status (0: no response); any other status means the server is unavailable. */
+const SIGN_IN_ERRORS: Record<number, AuthError> = {
+  0: 'offline',
+  401: 'invalid',
+  429: 'throttled',
+};
+
+/** Why signing in failed, from the HTTP status. */
+export const signInError = (status: number): AuthError => SIGN_IN_ERRORS[status] ?? 'unavailable';
 
 /** Reads the account and expiry from a session token (v1.<base64url("email:exp")>.<sig>); the server checks the signature. */
 export function decodeSession(token: string): { login: string; expires: number } | null {
@@ -36,22 +38,20 @@ export function decodeSession(token: string): { login: string; expires: number }
  */
 export const FALLBACK_TOKEN = new InjectionToken<string>('FALLBACK_TOKEN', {
   providedIn: 'root',
-  factory: () => (isLocal() ? 'dev-token' : ''),
+  factory: () => (isLocalHost() ? 'dev-token' : ''),
 });
 
+/** The saved session if it hasn't expired, else `fallback`. */
 function loadToken(fallback: string): string {
-  try {
-    const t = JSON.parse(localStorage.getItem(KEY) || '{}')?.token;
-    if (typeof t === 'string') {
-      const s = decodeSession(t);
-      if (s && s.expires > Date.now()) return t;
-      localStorage.removeItem(KEY);
-    }
-  } catch {
-    /* unreadable: treat as signed out */
-  }
+  const t = readJson<{ token?: unknown }>(STORAGE.auth, {}).token;
+  if (typeof t !== 'string') return fallback;
+  const s = decodeSession(t);
+  if (s && s.expires > Date.now()) return t;
+  removeKeys(STORAGE.auth);
   return fallback;
 }
+
+/** Signs in and out with the single account on the server, and keeps the session token. */
 
 @Injectable({ providedIn: 'root' })
 export class AuthService {
@@ -73,24 +73,11 @@ export class AuthService {
           .post<{ token: string }>(`${apiUrl}/auth/login`, { email, password })
           .pipe(timeout(SIGN_IN_TIMEOUT_MS)),
       );
-      try {
-        localStorage.setItem(KEY, JSON.stringify({ token: res.token }));
-      } catch {
-        /* storage blocked: signed in for this visit only */
-      }
+      writeJson(STORAGE.auth, { token: res.token }); // storage blocked: signed in for this visit only
       this.token.set(res.token);
       return true;
     } catch (e) {
-      const status = e instanceof HttpErrorResponse ? e.status : 0;
-      this.error.set(
-        status === 401
-          ? 'invalid'
-          : status === 429
-            ? 'throttled'
-            : status === 0
-              ? 'offline'
-              : 'unavailable',
-      );
+      this.error.set(signInError(e instanceof HttpErrorResponse ? e.status : 0));
       return false;
     }
   }
@@ -104,20 +91,12 @@ export class AuthService {
   /** Signs out and removes your log from this device. Reloads so nothing stays in memory. */
   signOut() {
     this.forget();
-    try {
-      DATA_KEYS.forEach((k) => localStorage.removeItem(k));
-    } catch {
-      /* storage blocked */
-    }
+    removeKeys(...LOG_KEYS);
     location.reload();
   }
 
   private forget() {
-    try {
-      localStorage.removeItem(KEY);
-    } catch {
-      /* storage blocked */
-    }
+    removeKeys(STORAGE.auth);
     this.token.set('');
   }
 }
