@@ -6,20 +6,22 @@ describe('backup files', () => {
     const d = { ...emptyDay('2026-12-07'), weight: 104.6 };
     const json = backupJson(
       {
-        activeSplit: 'gzclp',
+        activeSplit: 'mysplit',
         notes: { 'gzclp/d1/squat': 'Safety bars' },
         extras: { 'gzclp/d1': [{ id: 'facepull', name: 'Face pulls', sets: 3, reps: '15' }] },
         customWorkouts: [{ id: 'w-push', name: 'Push day' }],
+        splitDays: [{ id: 'd-upper', name: 'Upper' }],
         days: { [d.date]: d },
       },
       new Date('2026-12-07T08:00:00Z'),
     );
     expect(JSON.parse(json)).toMatchObject({ app: 'tracker', version: 2 });
     expect(parseBackup(JSON.parse(json))).toEqual({
-      activeSplit: 'gzclp',
+      activeSplit: 'mysplit',
       notes: { 'gzclp/d1/squat': 'Safety bars' },
       extras: { 'gzclp/d1': [{ id: 'facepull', name: 'Face pulls', sets: 3, reps: '15' }] },
       customWorkouts: [{ id: 'w-push', name: 'Push day' }],
+      splitDays: [{ id: 'd-upper', name: 'Upper' }],
       days: [d],
     });
   });
@@ -35,6 +37,7 @@ describe('backup files', () => {
       notes: {},
       extras: {},
       customWorkouts: [],
+      splitDays: [],
       days: [],
     });
     expect(parseBackup('not a backup').days).toEqual([]);

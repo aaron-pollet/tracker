@@ -14,14 +14,14 @@ import { TrackerStore } from '../../core/tracker.store';
 /** What the name field is for. */
 type Naming = 'new' | 'rename';
 
-/** Your own workouts: open one, start a new empty one, rename or delete the one that's open. */
+/** The Train tab's free workouts: start a new empty one, open a saved one, rename or delete the one that's open. */
 @Component({
   selector: 'app-my-workouts',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { class: 'my-wk' },
+  host: { class: 'card my-wk' },
   template: `
-    <p class="note mt10 mb8">My workouts</p>
-    <div class="chips" role="group" aria-label="My workouts">
+    <h2><span>Free workout</span></h2>
+    <div class="chips" role="group" aria-label="Free workouts">
       @for (w of workouts(); track w.id) {
         <button
           class="chip"
@@ -33,7 +33,9 @@ type Naming = 'new' | 'rename';
         </button>
       }
       @if (naming() !== 'new') {
-        <button class="chip add" type="button" (click)="startNaming('new')">+ Empty workout</button>
+        <button class="chip add" type="button" (click)="startNaming('new')">
+          + Start empty workout
+        </button>
       }
     </div>
     @if (naming(); as mode) {
@@ -97,11 +99,11 @@ export class MyWorkouts {
       return;
     }
     if (mode === 'rename') {
-      this.store.renameCustomWorkout(this.current()!, name);
+      this.store.renameWorkout('free', this.current()!, name);
       this.naming.set(null);
       return;
     }
-    const id = this.store.createCustomWorkout(name);
+    const id = this.store.createWorkout('free', name);
     if (!id) {
       this.error.set("Couldn't make another workout: delete one you no longer use.");
       return;
@@ -112,7 +114,7 @@ export class MyWorkouts {
 
   protected remove(id: string, name: string) {
     if (!confirm(`Delete "${name}"? Days you logged it on keep their sets.`)) return;
-    this.store.archiveCustomWorkout(id);
+    this.store.archiveWorkout('free', id);
     this.deleted.emit();
   }
 }

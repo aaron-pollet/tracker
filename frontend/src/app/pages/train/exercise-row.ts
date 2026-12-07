@@ -1,8 +1,15 @@
-import { filled, lastSetsLabel, previousSessions, Session, workingSets } from '../../core/day-math';
+import {
+  defaultOption,
+  filled,
+  lastSetsLabel,
+  previousSessions,
+  Session,
+  workingSets,
+} from '../../core/day-math';
 import { Days, MAX_SETS, SetEntry } from '../../core/day.model';
-import { ExtraExercise, extraSlotId, noteKey } from '../../core/exercises';
+import { ExtraExercise, extraSlotId, noteKey, slotChoices } from '../../core/exercises';
 import { adviceText, nextStep, progressionTip, ProgressionInput } from '../../core/progression';
-import { ExerciseOption, Slot } from '../../core/splits';
+import { ExerciseOption, Slot, WorkoutDef } from '../../core/splits';
 
 /** What every row of one workout on one day shares. */
 export interface RowContext {
@@ -58,6 +65,27 @@ export interface ExerciseRow {
 export interface SlotChoices {
   program: ExerciseOption[];
   similar: ExerciseOption[];
+}
+
+/**
+ * The program's rows, block by block. Each slot shows the exercise swapped in on screen (`swaps`: slot id ->
+ * exercise id), else the option you did most recently; `extraIds` are left out of the swap lists.
+ */
+export function programRows(
+  ctx: RowContext,
+  workout: WorkoutDef,
+  extraIds: string[],
+  swaps: Record<string, string>,
+): ExerciseRow[][] {
+  return workout.blocks.map((block) =>
+    block.map((slot) => {
+      const choices = slotChoices(workout, slot, extraIds);
+      const all = [...choices.program, ...choices.similar];
+      const id = swaps[slot.id] ?? defaultOption(ctx.days, ctx.date, all);
+      const opt = all.find((o) => o.id === id) ?? choices.program[0];
+      return programRow(ctx, slot, opt, choices);
+    }),
+  );
 }
 
 /** A program slot showing `opt`, one of its choices. */

@@ -1,7 +1,6 @@
-import { cleanCustomWorkouts, CustomWorkout } from './custom-workouts';
+import { cleanCustomWorkouts, CustomWorkout, isActiveSplitId } from './custom-workouts';
 import { Day, Days, normalizeDay } from './day.model';
 import { cleanExtras, cleanNotes, ExtraExercise } from './exercises';
-import { isSplitId } from './splits';
 
 /** Everything in a backup file. */
 export interface Backup {
@@ -9,6 +8,8 @@ export interface Backup {
   notes: Record<string, string>;
   extras: Record<string, ExtraExercise[]>;
   customWorkouts: CustomWorkout[];
+  /** The days of your own split. */
+  splitDays: CustomWorkout[];
   days: Day[];
 }
 
@@ -29,10 +30,11 @@ function rawDays(raw: unknown): unknown[] {
 export function parseBackup(raw: unknown): Backup {
   const meta = isRecord(raw) ? raw : {};
   return {
-    activeSplit: isSplitId(meta['activeSplit']) ? meta['activeSplit'] : null,
+    activeSplit: isActiveSplitId(meta['activeSplit']) ? meta['activeSplit'] : null,
     notes: cleanNotes(meta['notes']),
     extras: cleanExtras(meta['extras']),
     customWorkouts: cleanCustomWorkouts(meta['customWorkouts']),
+    splitDays: cleanCustomWorkouts(meta['splitDays']),
     days: rawDays(raw)
       .map((v) => normalizeDay(v))
       .filter((d): d is Day => !!d),

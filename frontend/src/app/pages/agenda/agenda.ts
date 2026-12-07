@@ -169,7 +169,7 @@ export class Agenda {
     return summarize(
       this.store.days()[date] ?? emptyDay(date),
       this.store.extras(),
-      this.store.customWorkouts(),
+      this.store.built(),
     );
   });
 
