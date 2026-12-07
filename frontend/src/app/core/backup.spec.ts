@@ -9,6 +9,7 @@ describe('backup files', () => {
         activeSplit: 'gzclp',
         notes: { 'gzclp/d1/squat': 'Safety bars' },
         extras: { 'gzclp/d1': [{ id: 'facepull', name: 'Face pulls', sets: 3, reps: '15' }] },
+        customWorkouts: [{ id: 'w-push', name: 'Push day' }],
         days: { [d.date]: d },
       },
       new Date('2026-12-07T08:00:00Z'),
@@ -18,6 +19,7 @@ describe('backup files', () => {
       activeSplit: 'gzclp',
       notes: { 'gzclp/d1/squat': 'Safety bars' },
       extras: { 'gzclp/d1': [{ id: 'facepull', name: 'Face pulls', sets: 3, reps: '15' }] },
+      customWorkouts: [{ id: 'w-push', name: 'Push day' }],
       days: [d],
     });
   });
@@ -32,6 +34,7 @@ describe('backup files', () => {
       activeSplit: null,
       notes: {},
       extras: {},
+      customWorkouts: [],
       days: [],
     });
     expect(parseBackup('not a backup').days).toEqual([]);

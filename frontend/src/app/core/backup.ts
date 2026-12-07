@@ -1,3 +1,4 @@
+import { cleanCustomWorkouts, CustomWorkout } from './custom-workouts';
 import { Day, Days, normalizeDay } from './day.model';
 import { cleanExtras, cleanNotes, ExtraExercise } from './exercises';
 import { isSplitId } from './splits';
@@ -7,6 +8,7 @@ export interface Backup {
   activeSplit: string | null;
   notes: Record<string, string>;
   extras: Record<string, ExtraExercise[]>;
+  customWorkouts: CustomWorkout[];
   days: Day[];
 }
 
@@ -30,6 +32,7 @@ export function parseBackup(raw: unknown): Backup {
     activeSplit: isSplitId(meta['activeSplit']) ? meta['activeSplit'] : null,
     notes: cleanNotes(meta['notes']),
     extras: cleanExtras(meta['extras']),
+    customWorkouts: cleanCustomWorkouts(meta['customWorkouts']),
     days: rawDays(raw)
       .map((v) => normalizeDay(v))
       .filter((d): d is Day => !!d),
@@ -38,7 +41,7 @@ export function parseBackup(raw: unknown): Backup {
 
 /** A backup file's JSON. */
 export function backupJson(
-  data: { activeSplit: string; notes: Backup['notes']; extras: Backup['extras']; days: Days },
+  data: Omit<Backup, 'activeSplit' | 'days'> & { activeSplit: string; days: Days },
   now: Date,
 ): string {
   const file = { app: 'tracker', version: BACKUP_VERSION, exportedAt: now.toISOString(), ...data };

@@ -1,3 +1,4 @@
+import { CUSTOM_SPLIT, CustomWorkout, customWorkoutName } from './custom-workouts';
 import { addDays, fmtDay, fromStr, toStr } from './dates';
 import { Day, Days, hasData } from './day.model';
 import { duration, mean, setsText, timeOfDay, totals, workoutDone } from './day-math';
@@ -59,16 +60,26 @@ export function exerciseName(
     .replace(/^./, (c) => c.toUpperCase());
 }
 
+/** A logged workout's title: "Split · Workout", "My workouts · Push day", or the raw id for an unknown one. */
+function workoutTitle(split: string, type: string, customs: CustomWorkout[]): string {
+  if (split === CUSTOM_SPLIT) return `My workouts · ${customWorkoutName(customs, type)}`;
+  const splitDef = SPLITS.find((s) => s.id === split);
+  const name = (splitDef && findWorkout(splitDef, type)?.name) ?? type;
+  return splitDef ? `${splitDef.name} · ${name}` : name;
+}
+
 /** What was logged on a day, ready to show (an empty day for a date with no entry). */
-export function summarize(day: Day, extras: Record<string, ExtraExercise[]>): DaySummary {
+export function summarize(
+  day: Day,
+  extras: Record<string, ExtraExercise[]>,
+  customs: CustomWorkout[] = [],
+): DaySummary {
   const t = totals(day.foods);
   let workout: DaySummary['workout'] = null;
   if (day.workout && workoutDone(day)) {
     const { split, type, sets, startedAt, finishedAt } = day.workout;
-    const splitDef = SPLITS.find((s) => s.id === split);
-    const name = (splitDef && findWorkout(splitDef, type)?.name) ?? type;
     workout = {
-      title: splitDef ? `${splitDef.name} · ${name}` : name,
+      title: workoutTitle(split, type, customs),
       time:
         startedAt && finishedAt
           ? `${duration(Date.parse(finishedAt) - Date.parse(startedAt))} (${timeOfDay(startedAt)}–${timeOfDay(finishedAt)})`

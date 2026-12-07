@@ -97,4 +97,15 @@ describe('agenda', () => {
       avgWeight: 103.5,
     });
   });
+
+  it('titles a workout you built with its name', () => {
+    const day = {
+      ...emptyDay('2026-12-12'),
+      workout: { split: 'custom', type: 'w-push', sets: { bench: [{ kg: 60, reps: 10 }] } },
+    };
+    expect(summarize(day, {}, [{ id: 'w-push', name: 'Push day' }]).workout?.title).toBe(
+      'My workouts · Push day',
+    );
+    expect(summarize(day, {}, []).workout?.title).toBe('My workouts · My workout');
+  });
 });

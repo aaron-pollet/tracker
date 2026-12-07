@@ -5,6 +5,15 @@ import { ApiService } from './api.service';
 import { AuthService } from './auth.service';
 import { backupJson, parseBackup } from './backup';
 import { readJson, STORAGE, writeJson } from './browser';
+import {
+  CUSTOM_MAX,
+  CUSTOM_NAME_MAX,
+  CUSTOM_SPLIT,
+  cleanCustomWorkouts,
+  CustomWorkout,
+  customSplit,
+  customWorkoutId,
+} from './custom-workouts';
 import { addDays, todayStr } from './dates';
 import { Day, Days, emptyDay, hasData, normalizeDay } from './day.model';
 import {
@@ -18,7 +27,7 @@ import {
 } from './exercises';
 import { LocalDoc } from './local-doc';
 import { SettingsService } from './settings.service';
-import { DEFAULT_SPLIT, findSplit, isSplitId } from './splits';
+import { DEFAULT_SPLIT, findSplit, isSplitId, Split } from './splits';
 
 export type SyncState =
   'local' | 'syncing' | 'waking' | 'synced' | 'offline' | 'unauthorized' | 'error';
@@ -92,6 +101,14 @@ export class TrackerStore {
   private readonly extrasDoc = new LocalDoc(STORAGE.extras, 'extras', cleanExtras);
   readonly extras = this.extrasDoc.value.asReadonly();
 
+  /** Workouts you built yourself (the "custom" split). */
+  private readonly customDoc = new LocalDoc(
+    STORAGE.customWorkouts,
+    'workouts',
+    cleanCustomWorkouts,
+  );
+  readonly customWorkouts = this.customDoc.value.asReadonly();
+
   readonly curDay = computed(() => this.days()[this.cur()] ?? emptyDay(this.cur()));
   readonly isToday = computed(() => this.cur() === this.today());
 
@@ -163,6 +180,12 @@ export class TrackerStore {
       this.extrasDoc.change({ ...this.extras(), ...backup.extras });
       this.pushExtras();
     }
+    if (backup.customWorkouts.length) {
+      const incoming = new Set(backup.customWorkouts.map((w) => w.id));
+      const kept = this.customWorkouts().filter((w) => !incoming.has(w.id));
+      this.customDoc.change(cleanCustomWorkouts([...kept, ...backup.customWorkouts]));
+      this.pushCustomWorkouts();
+    }
     this.days.update((all) => {
       const next = { ...all };
       backup.days.forEach((d) => (next[d.date] = d));
@@ -179,6 +202,7 @@ export class TrackerStore {
       activeSplit: this.activeSplitId(),
       notes: this.notes(),
       extras: this.extras(),
+      customWorkouts: this.customWorkouts(),
       days: this.days(),
     };
     return backupJson(data, new Date());
@@ -229,6 +253,46 @@ export class TrackerStore {
     else delete next[key];
     this.extrasDoc.change(next);
     this.pushExtras();
+  }
+
+  /** A split by id, your own workouts ("custom") included; `keep`: a workout id a day logged (see customSplit). */
+  splitFor(id: string, keep?: string): Split {
+    return id === CUSTOM_SPLIT ? customSplit(this.customWorkouts(), keep) : findSplit(id);
+  }
+
+  /** Makes a new, empty workout of your own. Returns its id, or null without a name or when the list is full. */
+  createCustomWorkout(name: string): string | null {
+    const clean = name.trim().slice(0, CUSTOM_NAME_MAX);
+    const list = this.customWorkouts();
+    if (!clean || list.length >= CUSTOM_MAX) return null;
+    const id = customWorkoutId(clean, new Set(list.map((w) => w.id)));
+    this.changeCustomWorkouts([...list, { id, name: clean }]);
+    return id;
+  }
+
+  /** Renames one of your workouts; an empty name is ignored. */
+  renameCustomWorkout(id: string, name: string) {
+    const clean = name.trim().slice(0, CUSTOM_NAME_MAX);
+    if (!clean) return;
+    this.changeCustomWorkouts(
+      this.customWorkouts().map((w) => (w.id === id ? { ...w, name: clean } : w)),
+    );
+  }
+
+  /** Hides one of your workouts. Days that logged it keep its name and sets. */
+  archiveCustomWorkout(id: string) {
+    this.changeCustomWorkouts(
+      this.customWorkouts().map((w): CustomWorkout => (w.id === id ? { ...w, archived: true } : w)),
+    );
+  }
+
+  private changeCustomWorkouts(next: CustomWorkout[]) {
+    this.customDoc.change(next);
+    this.pushCustomWorkouts();
+  }
+
+  private pushCustomWorkouts() {
+    return this.pushDoc(this.customDoc, (workouts) => this.api.putCustomWorkouts({ workouts }));
   }
 
   private pushSplit() {
@@ -324,20 +388,23 @@ export class TrackerStore {
       this.pushSplit(),
       this.pushNotes(),
       this.pushExtras(),
+      this.pushCustomWorkouts(),
     ]);
     if (pushed.includes(false)) return;
     let server: Day[];
     try {
-      const [prefs, notes, extras, days] = await Promise.all([
+      const [prefs, notes, extras, custom, days] = await Promise.all([
         this.request(this.api.getPrefs()),
         this.request(this.api.getNotes()),
         this.request(this.api.getExtras()),
+        this.request(this.api.getCustomWorkouts()),
         this.request(this.api.list()),
       ]);
       // No split chosen on the server yet: keep this device's.
       if (isSplitId(prefs?.activeSplit)) this.splitDoc.pull(prefs.activeSplit);
       this.notesDoc.pull(notes?.notes);
       this.extrasDoc.pull(extras?.extras);
+      this.customDoc.pull(custom?.workouts);
       server = days;
     } catch (e) {
       this.failed(e);

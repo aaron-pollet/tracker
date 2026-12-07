@@ -1,8 +1,9 @@
 import { ChangeDetectionStrategy, Component, computed, inject, linkedSignal } from '@angular/core';
-import { RouterLink } from '@angular/router';
 import { defaultOption, filled, suggestWorkout, workoutDone } from '../../core/day-math';
 import { slotChoices, workoutKey } from '../../core/exercises';
-import { findSplit, findWorkout } from '../../core/splits';
+import { CUSTOM_SPLIT } from '../../core/custom-workouts';
+import { findSplit } from '../../core/splits';
+import { chooseWorkout, WorkoutChoice } from '../../core/workout-choice';
 import { TrackerStore } from '../../core/tracker.store';
 import {
   clearWorkout,
@@ -15,48 +16,35 @@ import {
 import { AddExercise } from './add-exercise';
 import { ExerciseCard, SetInput } from './exercise-card';
 import { ExerciseRow, extraRow, programRow, RowContext, slotChoiceIds } from './exercise-row';
+import { WorkoutPicker } from './workout-picker';
 import { WorkoutTimer } from './workout-timer';
+
+/** State that resets when `source` changes (the day or workout on screen). */
+const perScreen = <T>(source: () => string, initial: () => T) =>
+  linkedSignal<string, T>({ source, computation: initial });
 
 /** The Train tab: pick the day's workout, time it and log its sets. */
 @Component({
   selector: 'app-train',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink, ExerciseCard, WorkoutTimer, AddExercise],
+  imports: [ExerciseCard, WorkoutTimer, AddExercise, WorkoutPicker],
   template: `
-    <section class="card">
-      <h2>
-        <span>{{ split().name }} split</span>
-        @if (done()) {
-          <span class="pill">✓ logged</span>
-        }
-      </h2>
-      <div class="seg" role="group" aria-label="Choose workout">
-        @for (w of split().workouts; track w.id) {
-          <button
-            type="button"
-            [attr.aria-pressed]="workout().id === w.id"
-            (click)="pick.set(w.id)"
-          >
-            {{ w.name }}
-          </button>
-        }
-        <button type="button" aria-pressed="false" (click)="clear()">Clear</button>
-      </div>
-      <p class="note mt10">
-        Suggested next: <b>{{ suggested().name }}</b>.
-        {{
-          split().progression ??
-            'Hit the top of the rep range on every set, then add weight next time.'
-        }}
-        @if (split().id !== store.activeSplitId()) {
-          This day was logged with the {{ split().name }} split.
-        } @else {
-          <a routerLink="/settings">Change split</a>
-        }
-      </p>
-    </section>
+    <app-workout-picker
+      [program]="program()"
+      [current]="{ split: split().id, id: workout().id }"
+      [suggested]="suggested()"
+      [activeSplitId]="store.activeSplitId()"
+      [done]="done()"
+      (picked)="pick.set($event)"
+      (cleared)="clear()"
+      (deleted)="pick.set(null)"
+    />
 
-    <app-workout-timer [split]="split()" [workout]="workout()" (chosen)="pick.set($event)" />
+    <app-workout-timer
+      [split]="split()"
+      [workout]="workout()"
+      (chosen)="pick.set({ split: split().id, id: $event })"
+    />
 
     @for (block of blocks(); track $index; let b = $index) {
       <section class="card">
@@ -79,11 +67,19 @@ import { WorkoutTimer } from './workout-timer';
     }
 
     <section class="card extras">
-      <h2><span>Extra exercises</span></h2>
-      <p class="note mt0">Added by you, on top of the program.</p>
+      @if (isCustom()) {
+        <h2>
+          <span>{{ workout().name }}</span>
+        </h2>
+        <p class="note mt0">Your own workout: add exercises and choose the sets and reps.</p>
+      } @else {
+        <h2><span>Extra exercises</span></h2>
+        <p class="note mt0">Added by you, on top of the program.</p>
+      }
       @for (r of extras(); track r.opt.id) {
         <app-exercise-card
           [row]="r"
+          [badge]="isCustom() ? null : 'Extra'"
           (addSet)="addSet(r.slot.id)"
           (entry)="enter(r, $event)"
           (warmup)="toggleWarmup(r, $event)"
@@ -91,7 +87,7 @@ import { WorkoutTimer } from './workout-timer';
           (remove)="removeExtra(r)"
         />
       }
-      @if (adding()) {
+      @if (adding() || (isCustom() && !extras().length)) {
         <app-add-exercise
           [split]="split().id"
           [workout]="workout()"
@@ -101,8 +97,8 @@ import { WorkoutTimer } from './workout-timer';
       } @else {
         <button class="btn ghost" type="button" (click)="adding.set(true)">+ Add exercise</button>
         <p class="note mt10">
-          Added exercises come back every time you do {{ workout().name }} in this split, until you
-          remove them.
+          Added exercises come back every time you do {{ workout().name
+          }}{{ isCustom() ? '' : ' in this split' }}, until you remove them.
         </p>
       }
     </section>
@@ -112,50 +108,45 @@ export class Train {
   protected readonly store = inject(TrackerStore);
   private readonly day = this.store.curDay;
 
-  /** A day already logged keeps its own split; otherwise the active split applies. */
-  protected readonly split = computed(() => {
+  /** The program split: a day logged with a program keeps it; otherwise the active split. */
+  protected readonly program = computed(() => {
     const w = this.day().workout;
-    return w ? findSplit(w.split) : this.store.activeSplit();
+    return w && w.split !== CUSTOM_SPLIT ? findSplit(w.split) : this.store.activeSplit();
   });
 
   /** A workout picked on screen but not typed into yet; reset when the date changes. */
-  protected readonly pick = linkedSignal<string, string | null>({
+  protected readonly pick = linkedSignal<string, WorkoutChoice | null>({
     source: this.store.cur,
     computation: () => null,
   });
 
   protected readonly suggested = computed(() =>
-    suggestWorkout(this.store.days(), this.store.cur(), this.split()),
+    suggestWorkout(this.store.days(), this.store.cur(), this.program()),
   );
 
-  protected readonly workout = computed(
-    () =>
-      findWorkout(this.split(), this.pick()) ??
-      findWorkout(this.split(), this.day().workout?.type) ??
-      this.suggested(),
+  private readonly onScreen = computed(() =>
+    chooseWorkout({
+      pick: this.pick(),
+      logged: this.day().workout,
+      program: this.program(),
+      suggested: this.suggested(),
+      splitFor: (id, keep) => this.store.splitFor(id, keep),
+    }),
   );
+  protected readonly split = computed(() => this.onScreen().split);
+  protected readonly workout = computed(() => this.onScreen().workout);
+  protected readonly isCustom = computed(() => this.split().id === CUSTOM_SPLIT);
 
   protected readonly done = computed(() => workoutDone(this.day()));
 
   /** Identifies the day and workout on screen; per-screen choices reset when it changes. */
-  private readonly screen = () => `${this.store.cur()}|${this.workout().id}`;
+  private readonly screen = () => `${this.store.cur()}|${this.split().id}|${this.workout().id}`;
 
   /** Exercises swapped in on screen (slot id -> exercise id). */
-  private readonly swaps = linkedSignal<string, Record<string, string>>({
-    source: this.screen,
-    computation: () => ({}),
-  });
-
+  private readonly swaps = perScreen<Record<string, string>>(this.screen, () => ({}));
   /** Set rows added with "+ Set" (slot id -> count). */
-  private readonly addedRows = linkedSignal<string, Record<string, number>>({
-    source: this.screen,
-    computation: () => ({}),
-  });
-
-  protected readonly adding = linkedSignal<string, boolean>({
-    source: this.screen,
-    computation: () => false,
-  });
+  private readonly addedRows = perScreen<Record<string, number>>(this.screen, () => ({}));
+  protected readonly adding = perScreen(this.screen, () => false);
 
   /** Exercises you added to this workout of the split. */
   private readonly extraDefs = computed(

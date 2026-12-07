@@ -21,7 +21,7 @@ Dependencies point inward: UI → store → domain. Backend: controller → serv
 
 | Layer | Lives in | Holds | Must not |
 |---|---|---|---|
-| Domain | `core/*.ts` except the services | Types and **pure functions**: `day.model` (types, limits, `normalizeDay`), `day-math` (totals, averages, suggestions, history, formatting), `plan` (targets and on-track rules) and `plan-progress` (overall and weekly numbers), `agenda` (calendar, summaries), `splits` / `exercises` (catalog data, notes and extras rules), `workout-session` (timer and set-entry edits), `food-entry` (the food form), `backup` (import/export files) | Import Angular, touch `localStorage`, call HTTP, read the clock implicitly (pass `now` in) |
+| Domain | `core/*.ts` except the services | Types and **pure functions**: `day.model` (types, limits, `normalizeDay`), `day-math` (totals, averages, suggestions, history, formatting), `plan` (targets and on-track rules) and `plan-progress` (overall and weekly numbers), `agenda` (calendar, summaries), `splits` / `exercises` (catalog data, notes and extras rules), `custom-workouts` / `workout-choice` (your own workouts as the `custom` split; which workout is on screen), `progression` (next-load advice), `workout-session` (timer and set-entry edits), `food-entry` (the food form), `backup` (import/export files) | Import Angular, touch `localStorage`, call HTTP, read the clock implicitly (pass `now` in) |
 | State | `core/tracker.store.ts`, `core/local-doc.ts` | Signals for all app data (including `today`, which moves on at midnight), offline-first persistence, sync | Contain UI wording or feature rules that can be a pure function |
 | Infrastructure | `core/browser.ts`, `api.service.ts`, `auth.service.ts`, `settings.service.ts`, `theme.service.ts` | localStorage keys and safe access (`STORAGE`, `readJson`, …), HTTP, auth token, device settings | Hold domain rules; use `localStorage` directly (go through `browser.ts`) |
 | Pages (containers) | `pages/<tab>/<tab>.ts` | Read store signals, build view models with `computed`, turn UI events into `store.update(date, edit)` calls | Duplicate domain logic, grow past ~250 lines (split it) |
@@ -29,7 +29,7 @@ Dependencies point inward: UI → store → domain. Backend: controller → serv
 
 ### Backend (`backend/src/main/java/dev/tracker`)
 
-- **One package per feature**: `day`, `notes`, `extras`, `settings`, `security`, `config`. New features get a
+- **One package per feature**: `day`, `notes`, `extras`, `customworkouts`, `settings`, `security`, `config`. New features get a
   new package, not a corner of an existing one. `shared` holds only what several features validate the same
   way (`Ids`); features don't import each other's DTOs.
 - **Controller**: HTTP mapping, request/response records with Bean Validation, mapping DTO ↔ service types.
@@ -59,7 +59,7 @@ Dependencies point inward: UI → store → domain. Backend: controller → serv
   `core/` (e.g. `startTimer`, `enterSet`, `clearWorkout`).
 - **Offline-first store with dirty tracking** (`TrackerStore`): write locally first, mark dirty, debounce the
   PUT, clear the flag only when the server confirms the version that was sent.
-- **Generic synced document** (`LocalDoc<T>`): any small whole-value setting (split, notes, extras) uses it.
+- **Generic synced document** (`LocalDoc<T>`): any small whole-value setting (split, notes, extras, custom workouts) uses it.
   Don't hand-write another dirty/push loop.
 - **Facade**: `ApiService` is the only place that knows URLs.
 - **Memoization keyed by identity**: caches use a `WeakMap` keyed on the immutable `days` object
