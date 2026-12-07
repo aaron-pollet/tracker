@@ -29,7 +29,9 @@ export interface SetInput {
     </div>
     <div class="ex-tools">
       @if (s.extra) {
-        <span class="badge">Extra</span>
+        @if (badge(); as b) {
+          <span class="badge">{{ b }}</span>
+        }
         <span class="grow"></span>
         <button class="btn ghost small" type="button" (click)="remove.emit()">Remove</button>
       } @else {
@@ -150,6 +152,8 @@ export interface SetInput {
 })
 export class ExerciseCard {
   readonly row = input.required<ExerciseRow>();
+  /** The tag on an added exercise ("Extra" on top of a program); none in a workout you built. */
+  readonly badge = input<string | null>('Extra');
 
   readonly swap = output<string>();
   readonly addSet = output<void>();

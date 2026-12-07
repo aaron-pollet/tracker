@@ -5,7 +5,7 @@ import { avgWeight, r0, suggestWorkout, totals, workoutDone } from '../../core/d
 import { toWeight, WEIGHT_MAX, WEIGHT_MIN } from '../../core/day.model';
 import { parseDecimal } from '../../core/numbers';
 import { macrosFor, PROTEIN_FLOOR, proteinLow, targetFor, weightStatus } from '../../core/plan';
-import { findSplit, findWorkout } from '../../core/splits';
+import { findWorkout } from '../../core/splits';
 import { TrackerStore } from '../../core/tracker.store';
 import { Meter } from '../../shared/meter';
 
@@ -142,7 +142,7 @@ export class Today {
   /** The day's logged workout, or the next one in the active split's rotation. */
   protected readonly workoutName = computed(() => {
     const w = this.d().workout;
-    if (w) return findWorkout(findSplit(w.split), w.type)?.name ?? 'workout';
+    if (w) return findWorkout(this.store.splitFor(w.split, w.type), w.type)?.name ?? 'workout';
     return suggestWorkout(this.store.days(), this.store.cur(), this.store.activeSplit()).name;
   });
   protected readonly avg = computed(() => avgWeight(this.store.days(), this.store.cur()));

@@ -9,6 +9,7 @@ export const STORAGE = {
   prefs: 'tracker-prefs-v1',
   notes: 'tracker-notes-v1',
   extras: 'tracker-extras-v1',
+  customWorkouts: 'tracker-custom-workouts-v1',
   auth: 'tracker-auth-v1',
   settings: 'tracker-settings-v1',
   /** Also read by the pre-paint script in index.html. */
@@ -16,7 +17,14 @@ export const STORAGE = {
 } as const;
 
 /** Keys holding your log; removed on sign-out. Device settings (server URL, theme) stay. */
-export const LOG_KEYS = [STORAGE.days, STORAGE.dirty, STORAGE.prefs, STORAGE.notes, STORAGE.extras];
+export const LOG_KEYS = [
+  STORAGE.days,
+  STORAGE.dirty,
+  STORAGE.prefs,
+  STORAGE.notes,
+  STORAGE.extras,
+  STORAGE.customWorkouts,
+];
 
 /** The stored JSON value, or `fallback` when it's missing, unreadable or storage is blocked. */
 export function readJson<T>(key: string, fallback: T): T {

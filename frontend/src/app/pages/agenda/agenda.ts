@@ -166,7 +166,11 @@ export class Agenda {
 
   protected readonly summary = computed(() => {
     const date = this.selected();
-    return summarize(this.store.days()[date] ?? emptyDay(date), this.store.extras());
+    return summarize(
+      this.store.days()[date] ?? emptyDay(date),
+      this.store.extras(),
+      this.store.customWorkouts(),
+    );
   });
 
   protected target(date: string) {

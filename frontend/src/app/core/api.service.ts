@@ -1,6 +1,7 @@
 import { HttpClient, HttpInterceptorFn } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
+import type { CustomWorkout } from './custom-workouts';
 import { Day } from './day.model';
 import type { ExtraExercise } from './exercises';
 import { SettingsService } from './settings.service';
@@ -43,6 +44,15 @@ export class ApiService {
     return this.http.put<Extras>(this.url('/api/extras'), extras);
   }
 
+  getCustomWorkouts(): Observable<CustomWorkouts> {
+    return this.http.get<CustomWorkouts>(this.url('/api/custom-workouts'));
+  }
+
+  /** Replaces all your own workouts on the server. */
+  putCustomWorkouts(workouts: CustomWorkouts): Observable<CustomWorkouts> {
+    return this.http.put<CustomWorkouts>(this.url('/api/custom-workouts'), workouts);
+  }
+
   /** Replaces all notes on the server. */
   putNotes(notes: Notes): Observable<Notes> {
     return this.http.put<Notes>(this.url('/api/notes'), notes);
@@ -62,6 +72,11 @@ export interface Notes {
 /** Exercises added to a split's workout, keyed "split/workout"; mirrors the backend's ExtrasDto. */
 export interface Extras {
   extras: Record<string, ExtraExercise[]>;
+}
+
+/** Workouts you built yourself, in order; mirrors the backend's CustomWorkoutsDto. */
+export interface CustomWorkouts {
+  workouts: CustomWorkout[];
 }
 
 /** Adds the session token, but only to requests aimed at our own backend. */

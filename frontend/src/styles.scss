@@ -448,6 +448,14 @@ input.in:focus {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.chip[aria-pressed='true'] {
+  border-color: var(--accent);
+  color: var(--accent);
+  font-weight: 600;
+}
+.chip.add {
+  border-style: dashed;
+}
 
 /* ---------- training ---------- */
 .seg {
