@@ -221,6 +221,21 @@ describe('per-set targets (Warrior Shredding)', () => {
     ).toBe('Set 1: 60 kg, aim for 6 · Set 2: 54 kg, aim for 7 · Set 3: 48 kg, aim for 8.');
   });
 
+  it('builds a pyramid up from the lightest set (NEAL full body)', () => {
+    const bench = { split: 'neal-fullbody', reps: '12–15 / 8–10 / 8–10' };
+    const expected = 'Set 1: 62.5 kg (+2.5) · Set 2: 65 kg, aim for 10 · Set 3: 72.5 kg (+2.5).';
+    expect(advise({ ...bench, session: sets([20, 10, true], [60, 15], [65, 9], [70, 10]) })).toBe(
+      expected,
+    );
+    // Logged heaviest first: still matched lightest to set 1.
+    expect(advise({ ...bench, session: sets([70, 10], [65, 9], [60, 15]) })).toBe(expected);
+    const carry = { split: 'neal-fullbody', exerciseId: 'carry', name: "Farmer's carry" };
+    expect(
+      advise({ ...carry, reps: '24 / 20 / 20', session: sets([10, 24], [12, 18], [12, 20]) }),
+    ).toBe('Set 1: 12 kg (+2) · Set 2: 12 kg, aim for 20 · Set 3: 14 kg (+2).');
+    expect(progressionTip('neal-fullbody', 'bench', 'Bench', bench.reps)).toMatch(/^Pyramid/);
+  });
+
   it('treats rest-pause as one set: all parts at the top, add weight', () => {
     const raise = {
       split: 'warrior-1',

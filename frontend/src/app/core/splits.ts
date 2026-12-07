@@ -96,6 +96,30 @@ const abs = (id: string) =>
     ex('declinecrunch', 'Decline crunches', 3, '10–15'),
   );
 
+/* NEAL full body: after warm-ups, build up over 3 working sets, lightest first and the last one hardest. */
+const BUILD_UP = '12–15 / 8–10 / 8–10';
+const WARM_UP =
+  'Warm up: 2 easy sets of 10. Then go a bit heavier each set, the last one hardest. Rest 2–3 min.';
+const NO_WARM_UP = 'Go a bit heavier each set, the last one hardest. Rest 2–3 min.';
+/** A NEAL exercise; `example` is the program's example weights, e.g. "60, 65, 70 kg". */
+const neal = (id: string, name: string, example: string | null, warmUp = true) =>
+  ex(id, name, 3, BUILD_UP, {
+    tip: [warmUp ? WARM_UP : NO_WARM_UP, example && `Example: ${example}.`]
+      .filter(Boolean)
+      .join(' '),
+  });
+const nealOne = (id: string, name: string, example: string, warmUp?: boolean): Slot => ({
+  id,
+  options: [neal(id, name, example, warmUp)],
+});
+const nealSquat = () =>
+  pick(
+    'n-squat',
+    'Squat',
+    neal('squat', 'Back squats', '60, 65, 70 kg'),
+    neal('gobletsquat', 'Goblet squats', null),
+  );
+
 export const SPLITS: Split[] = [
   {
     id: 'fullbody',
@@ -445,6 +469,70 @@ export const SPLITS: Split[] = [
               tip: 'Rest-pause: 12–15, then 3 mini-sets of 4–6 with 10 s rest. Add weight at 15 + 6, 6, 6.',
               swaps: ['dbuprightrow'],
             }),
+          ],
+        ],
+      },
+    ],
+  },
+  {
+    id: 'neal-fullbody',
+    name: 'NEAL full body',
+    description:
+      'Three full-body days, mostly compound lifts for muscle and strength. All sets at 100% intensity with good form.',
+    progression:
+      'After 2 easy warm-up sets, build up: 12–15 reps, then 8–10, then 8–10 at your heaviest. Pick weights that keep you in the ranges; once a set reaches the top of its range, make that set heavier next time.',
+    workouts: [
+      {
+        id: 'd1',
+        name: 'Day 1',
+        blocks: [
+          [
+            nealSquat(),
+            nealOne('bench', 'Flat barbell bench press', '60, 65, 70 kg'),
+            nealOne('bbrow', 'Barbell bent-over rows', '40, 45, 50 kg'),
+            nealOne('bbohp', 'Military press', '40, 45, 50 kg'),
+            nealOne('splitsquat', 'Static DB lunges', '10, 12, 14 kg', false),
+            nealOne('pulldown', 'Lat pulldown', '60, 65, 70 kg', false),
+          ],
+        ],
+      },
+      {
+        id: 'd2',
+        name: 'Day 2',
+        blocks: [
+          [
+            nealSquat(),
+            one('pulldown', 'Lat pulldown', 3, '8–10', {
+              tip: 'Same weight on all 3 sets (example 60 kg). Rest 2–3 min.',
+            }),
+            nealOne('incline', 'Incline DB press', '28, 30, 32 kg'),
+            nealOne('ohp', 'Seated DB shoulder press', '24, 26, 28 kg'),
+            nealOne('rdl', 'Barbell RDL', '40, 50, 50 kg', false),
+            nealOne('lateralraise', 'DB lateral raises', '6, 7, 8 kg', false),
+            one('carry', "DB farmer's carry (reps = steps)", 3, '24 / 20 / 20', {
+              tip: 'Count steps, not metres. Go a bit heavier after the first set. Example: 10, 12, 12 kg per hand.',
+            }),
+          ],
+        ],
+      },
+      {
+        id: 'd3',
+        name: 'Day 3',
+        blocks: [
+          [
+            nealOne('frontsquat', 'Front squats', '60, 70, 80 kg'),
+            pick(
+              'n-dips',
+              'Dips',
+              ex('dips', 'Bodyweight dips', 3, '8–10', { tip: 'Same load on all 3 sets.' }),
+              ex('machinedip', 'Machine dips', 3, '8–10', {
+                tip: 'Same weight on all 3 sets (example 20 kg).',
+              }),
+            ),
+            nealOne('bbrow', 'Barbell bent-over rows', '60, 65, 70 kg'),
+            nealOne('facepull', 'Face pulls', '24, 26, 28 kg'),
+            nealOne('hipthrust', 'Barbell hip thrusts', '60, 70, 80 kg', false),
+            nealOne('pullover', 'Bar pull-overs', '16, 18, 20 kg', false),
           ],
         ],
       },

@@ -96,6 +96,7 @@ const BY_KIND: Record<LoadKind, string[]> = {
     'trapbardl',
     'rackpull',
     'goodmorning',
+    'hipthrust',
     'shrug',
     'trapbarshrug',
     'trapbarcarry',
@@ -120,6 +121,7 @@ const BY_KIND: Record<LoadKind, string[]> = {
     'frenchpress',
     'skullcrusher',
     'uprightrow',
+    'pullover',
   ],
   dumbbell: [
     'dbbench',
@@ -159,6 +161,7 @@ const BY_KIND: Record<LoadKind, string[]> = {
     'row',
     'machinerow',
     'machinepress',
+    'machinedip',
     'inclinemachine',
     'machineohp',
     'calfraise',
@@ -268,8 +271,9 @@ export function parseTarget(reps: string): RepTarget | null {
 const REST_PAUSE = /^(.+?)\s*\+\s*(.+?)\s*[×x]\s*(\d+)$/;
 
 /**
- * A target per set, heaviest first: "5–6 / 6–7 / 7–8" (reverse pyramid) or "12–15 + 4–6 ×3" (rest-pause:
- * a set, then 3 mini-sets at the same weight). Null for a single range like "8–12".
+ * A target per set, in the order you do them: "5–6 / 6–7 / 7–8" (reverse pyramid, heaviest first),
+ * "12–15 / 8–10 / 8–10" (pyramid, lightest first) or "12–15 + 4–6 ×3" (rest-pause: a set, then 3 mini-sets
+ * at the same weight). Null for a single range like "8–12".
  */
 export function parseSetTargets(reps: string): RepTarget[] | null {
   const rp = REST_PAUSE.exec(reps.trim());
@@ -279,6 +283,14 @@ export function parseSetTargets(reps: string): RepTarget[] | null {
   if (parts.length < 2) return null;
   const targets = parts.map(parseTarget);
   return targets.every((t) => t != null) ? (targets as RepTarget[]) : null;
+}
+
+/**
+ * A pyramid that builds up ("12–15 / 8–10 / 8–10"): fewer reps later means heavier later, so the lightest
+ * set is set 1. Reverse pyramids and rest-pause start with the heaviest set.
+ */
+function lightestFirst(reps: string, targets: RepTarget[]): boolean {
+  return !REST_PAUSE.test(reps.trim()) && targets[0].high > targets[targets.length - 1].high;
 }
 
 /** One set's plan next time: its weight, the change (0: keep it and aim for `reps`). */
@@ -426,7 +438,7 @@ function gzclp(kind: LoadKind, input: ProgressionInput, target: RepTarget): Advi
 /**
  * Per-set targets. At one weight (rest-pause, or straight sets) it's double progression over all the sets
  * together: every set at the top of its range, add weight. At different weights (reverse pyramid, heaviest
- * first) each set progresses on its own: at the top of its range it gets heavier, otherwise aim for the top.
+ * first, or a pyramid lightest first) each set progresses on its own: at the top of its range it gets heavier, otherwise aim for the top.
  */
 function perSetProgression(
   kind: LoadKind,
@@ -451,12 +463,14 @@ function perSetProgression(
   }
   const rule = KINDS[kind];
   const step = kind === 'assisted' ? -rule.step : rule.step;
-  const heaviestFirst = workingSets(input.session)
+  // Matched by weight, not by the order you logged them in.
+  const order = lightestFirst(input.reps, targets) ? 1 : -1;
+  const inProgramOrder = workingSets(input.session)
     .filter((x) => x.reps != null)
-    .sort((a, b) => (b.kg ?? 0) - (a.kg ?? 0));
+    .sort((a, b) => order * ((a.kg ?? 0) - (b.kg ?? 0)));
   return {
     action: 'perSet',
-    sets: heaviestFirst.slice(0, targets.length).map((x, i) => {
+    sets: inProgramOrder.slice(0, targets.length).map((x, i) => {
       const up = x.kg != null && atTop(x.reps!, i);
       return { kg: x.kg, add: up ? step : 0, reps: targetOf(i).high };
     }),
@@ -558,7 +572,11 @@ export function progressionTip(
   if (REST_PAUSE.test(reps.trim())) {
     return `Rest-pause: one set, then mini-sets at the same weight. Add weight once every part reaches the top of its range (${reps}). ${tip}`;
   }
-  if (parseSetTargets(reps)) {
+  const targets = parseSetTargets(reps);
+  if (targets && lightestFirst(reps, targets)) {
+    return `Pyramid (${reps}): build up to your heaviest set, a bit heavier each set. Each set progresses on its own: once it reaches the top of its range, make that set heavier next time. ${tip}`;
+  }
+  if (targets) {
     return `Reverse pyramid (${reps}): heaviest set first, then about 10% lighter each set. Each set progresses on its own: once it reaches the top of its range, make that set heavier next time. ${tip}`;
   }
   if (target?.unit === 'seconds') return `${tip} Here the range is in seconds: hold longer first.`;
