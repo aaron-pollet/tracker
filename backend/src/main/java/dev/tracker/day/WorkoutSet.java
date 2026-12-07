@@ -32,19 +32,24 @@ public class WorkoutSet {
     private BigDecimal kg;
     private Integer reps;
 
+    @Column(nullable = false)
+    private boolean warmup;
+
     protected WorkoutSet() {
     }
 
-    public WorkoutSet(DayLog day, String exerciseId, int setIndex, BigDecimal kg, Integer reps) {
+    public WorkoutSet(DayLog day, String exerciseId, int setIndex, BigDecimal kg, Integer reps, boolean warmup) {
         this.day = day;
         this.exerciseId = exerciseId;
         this.setIndex = setIndex;
         this.kg = kg;
         this.reps = reps;
+        this.warmup = warmup;
     }
 
     public String getExerciseId() { return exerciseId; }
     public int getSetIndex() { return setIndex; }
     public BigDecimal getKg() { return kg; }
     public Integer getReps() { return reps; }
+    public boolean isWarmup() { return warmup; }
 }

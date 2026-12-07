@@ -4,7 +4,14 @@ import { defaultOption, filled, suggestWorkout, workoutDone } from '../../core/d
 import { slotChoices, workoutKey } from '../../core/exercises';
 import { findSplit, findWorkout } from '../../core/splits';
 import { TrackerStore } from '../../core/tracker.store';
-import { clearWorkout, enterSet, isWorkout, removeExerciseSets } from '../../core/workout-session';
+import {
+  clearWorkout,
+  enterSet,
+  isWorkout,
+  removeExerciseSets,
+  SetTarget,
+  toggleWarmup,
+} from '../../core/workout-session';
 import { AddExercise } from './add-exercise';
 import { ExerciseCard, SetInput } from './exercise-card';
 import { ExerciseRow, extraRow, programRow, RowContext, slotChoiceIds } from './exercise-row';
@@ -64,6 +71,7 @@ import { WorkoutTimer } from './workout-timer';
             (swap)="swap(r.slot.id, $event)"
             (addSet)="addSet(r.slot.id)"
             (entry)="enter(r, $event)"
+            (warmup)="toggleWarmup(r, $event)"
             (note)="store.setNote(r.noteKey, $event)"
           />
         }
@@ -78,6 +86,7 @@ import { WorkoutTimer } from './workout-timer';
           [row]="r"
           (addSet)="addSet(r.slot.id)"
           (entry)="enter(r, $event)"
+          (warmup)="toggleWarmup(r, $event)"
           (note)="store.setNote(r.noteKey, $event)"
           (remove)="removeExtra(r)"
         />
@@ -205,13 +214,22 @@ export class Train {
   }
 
   protected enter(r: ExerciseRow, e: SetInput) {
-    const at = {
+    const at = this.setTarget(r);
+    this.store.update(this.store.cur(), (d) => enterSet(d, at, e.index, e.field, e.value));
+  }
+
+  protected toggleWarmup(r: ExerciseRow, index: number) {
+    const at = this.setTarget(r);
+    this.store.update(this.store.cur(), (d) => toggleWarmup(d, at, index));
+  }
+
+  private setTarget(r: ExerciseRow): SetTarget {
+    return {
       split: this.split().id,
       type: this.workout().id,
       slotChoices: slotChoiceIds(r),
       exerciseId: r.opt.id,
     };
-    this.store.update(this.store.cur(), (d) => enterSet(d, at, e.index, e.field, e.value));
   }
 
   protected removeExtra(r: ExerciseRow) {

@@ -28,13 +28,13 @@ public class DayService {
                           Instant startedAt, Instant finishedAt) {
     }
 
-    /** One set; either value may be missing (body weight, or not done yet). */
-    public record SetEntry(BigDecimal kg, Integer reps) {
+    /** One set; either value may be missing (body weight, or not done yet). A warm-up is kept even when empty. */
+    public record SetEntry(BigDecimal kg, Integer reps, boolean warmup) {
 
-        static final SetEntry EMPTY = new SetEntry(null, null);
+        static final SetEntry EMPTY = new SetEntry(null, null, false);
 
         boolean isEmpty() {
-            return kg == null && reps == null;
+            return kg == null && reps == null && !warmup;
         }
     }
 
@@ -90,7 +90,7 @@ public class DayService {
         }
     }
 
-    /** Empty sets are not stored: the set index keeps the others in place. A finish before the start is dropped. */
+    /** Empty sets (not warm-ups) are not stored: the set index keeps the others in place. A finish before the start is dropped. */
     private static void replaceWorkout(DayLog log, Workout w) {
         log.getSets().clear();
         log.setWorkoutSplit(w == null ? null : w.split());
@@ -104,7 +104,7 @@ public class DayService {
             for (int i = 0; i < entries.size(); i++) {
                 SetEntry s = entries.get(i);
                 if (s != null && !s.isEmpty()) {
-                    log.getSets().add(new WorkoutSet(log, exerciseId, i, s.kg(), s.reps()));
+                    log.getSets().add(new WorkoutSet(log, exerciseId, i, s.kg(), s.reps(), s.warmup()));
                 }
             }
         });
@@ -131,7 +131,7 @@ public class DayService {
             while (list.size() < s.getSetIndex()) {
                 list.add(SetEntry.EMPTY);
             }
-            list.add(new SetEntry(s.getKg(), s.getReps()));
+            list.add(new SetEntry(s.getKg(), s.getReps(), s.isWarmup()));
         }
         return sets;
     }

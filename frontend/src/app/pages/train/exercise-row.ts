@@ -1,6 +1,7 @@
-import { lastSets, lastSetsLabel } from '../../core/day-math';
+import { filled, lastSetsLabel, previousSessions, Session, workingSets } from '../../core/day-math';
 import { Days, MAX_SETS, SetEntry } from '../../core/day.model';
 import { ExtraExercise, extraSlotId, noteKey } from '../../core/exercises';
+import { adviceText, nextStep, progressionTip, ProgressionInput } from '../../core/progression';
 import { ExerciseOption, Slot } from '../../core/splits';
 
 /** What every row of one workout on one day shares. */
@@ -14,6 +15,20 @@ export interface RowContext {
   /** Rows added with "+ Set", by slot id. */
   addedRows: Record<string, number>;
   notes: Record<string, string>;
+}
+
+/** One set row: its label ("W" for a warm-up, else the working set's number) and last time's matching set. */
+export interface SetRow {
+  index: number;
+  label: string;
+  warmup: boolean;
+  placeholder: { kg: string; reps: string };
+}
+
+/** What to lift: before today's working sets are in, from last time ("today"); after, for next time. */
+export interface RowAdvice {
+  when: 'today' | 'next';
+  text: string;
 }
 
 /** One exercise as the Train page shows it. */
@@ -30,10 +45,13 @@ export interface ExerciseRow {
   swappedFor: string | null;
   noteKey: string;
   note: string;
-  last: { date: string; sets: SetEntry[] } | null;
+  last: Session | null;
   lastLabel: string;
   mine: SetEntry[];
-  rows: number[];
+  rows: SetRow[];
+  advice: RowAdvice | null;
+  /** How this exercise progresses. */
+  tip: string;
 }
 
 /** The program's options for a slot, and similar exercises to swap in. */
@@ -65,12 +83,8 @@ function buildRow(
 ): Omit<ExerciseRow, 'extra'> {
   const key = noteKey(ctx.split, ctx.workout, slot.id);
   const mine = ctx.sets[opt.id] ?? [];
-  const last = lastSets(ctx.days, ctx.date, opt.id);
+  const [last = null, before = null] = previousSessions(ctx.days, ctx.date, opt.id, 2);
   const isSwap = !choices.program.some((o) => o.id === opt.id);
-  const rowCount = Math.min(
-    MAX_SETS,
-    Math.max(opt.sets + (ctx.addedRows[slot.id] ?? 0), mine.length),
-  );
   return {
     slot,
     opt,
@@ -81,8 +95,59 @@ function buildRow(
     last,
     lastLabel: lastSetsLabel(last),
     mine,
-    rows: Array.from({ length: rowCount }, (_, i) => i),
+    rows: setRows(mine, last, opt.sets + (ctx.addedRows[slot.id] ?? 0)),
+    advice: advice(ctx.split, opt, mine, last, before),
+    tip: progressionTip(ctx.split, opt.id, opt.name, opt.reps),
   };
+}
+
+/**
+ * The set rows: the planned working sets plus any warm-ups and added rows. Each row's placeholder is last
+ * time's set of the same kind in the same order (the 2nd working set shows last time's 2nd working set).
+ */
+function setRows(mine: SetEntry[], last: Session | null, working: number): SetRow[] {
+  const warmups = mine.filter((x) => x.warmup).length;
+  const count = Math.min(MAX_SETS, Math.max(working + warmups, mine.length));
+  const lastWarmups = (last?.sets ?? []).filter((x) => filled(x) && x.warmup);
+  const lastWorking = workingSets(last?.sets ?? []);
+  const shown = (v: number | null | undefined) => (v == null ? '' : String(v));
+  const rows: SetRow[] = [];
+  let w = 0;
+  let n = 0;
+  for (let index = 0; index < count; index++) {
+    const warmup = !!mine[index]?.warmup;
+    const prev = warmup ? lastWarmups[w++] : lastWorking[n++];
+    rows.push({
+      index,
+      label: warmup ? 'W' : String(n),
+      warmup,
+      placeholder: { kg: shown(prev?.kg), reps: shown(prev?.reps) },
+    });
+  }
+  return rows;
+}
+
+/** Next time's advice once today's working sets are all in; until then, today's, from last time. */
+function advice(
+  split: string,
+  opt: ExerciseOption,
+  mine: SetEntry[],
+  last: Session | null,
+  before: Session | null,
+): RowAdvice | null {
+  const input = (session: SetEntry[], previous: Session | null): ProgressionInput => ({
+    split,
+    exerciseId: opt.id,
+    name: opt.name,
+    reps: opt.reps,
+    sets: opt.sets,
+    session,
+    previous: previous?.sets ?? null,
+  });
+  const doneToday = workingSets(mine).filter((x) => x.reps != null).length >= opt.sets;
+  const step = doneToday ? nextStep(input(mine, last)) : last && nextStep(input(last.sets, before));
+  if (!step) return null;
+  return { when: doneToday ? 'next' : 'today', text: adviceText(step, opt.reps) };
 }
 
 /** Every exercise id a row's slot can log (its program options and swaps). */

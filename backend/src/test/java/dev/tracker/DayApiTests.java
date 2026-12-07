@@ -67,6 +67,23 @@ class DayApiTests {
     }
 
     @Test
+    void keepsWarmUpSetsEvenBeforeTheyAreFilledIn() throws Exception {
+        String body = day("2026-12-08", "",
+                """
+                {"split":"gzclp","type":"d1","sets":{"squat":[{"kg":40,"reps":8,"warmup":true},{"kg":null,"reps":null,"warmup":true},{"kg":100,"reps":3}]}}""");
+        mvc.perform(authed(put("/api/days/2026-12-08")).contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isOk());
+
+        mvc.perform(authed(get("/api/days/2026-12-08")))
+                .andExpect(jsonPath("$.workout.sets.squat.length()").value(3))
+                .andExpect(jsonPath("$.workout.sets.squat[0].warmup").value(true))
+                .andExpect(jsonPath("$.workout.sets.squat[1].warmup").value(true))
+                .andExpect(jsonPath("$.workout.sets.squat[1].kg").isEmpty())
+                .andExpect(jsonPath("$.workout.sets.squat[2].warmup").value(false))
+                .andExpect(jsonPath("$.workout.sets.squat[2].kg").value(100.0));
+    }
+
+    @Test
     void putReplacesFoodsAndWorkout() throws Exception {
         mvc.perform(authed(put("/api/days/2026-12-08")).contentType(MediaType.APPLICATION_JSON).content(day(
                         "2026-12-08", "{\"name\":\"A\",\"kcal\":1},{\"name\":\"B\",\"kcal\":2}",

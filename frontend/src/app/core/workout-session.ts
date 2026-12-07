@@ -69,22 +69,43 @@ export function clearWorkout(d: Day) {
   d.workout = null;
 }
 
+/** Where a set is logged: the workout on screen, the slot's choices and the exercise shown in it. */
+export interface SetTarget {
+  split: string;
+  type: string;
+  slotChoices: string[];
+  exerciseId: string;
+}
+
 /**
- * Logs one value of one set. Typing into a workout other than the day's replaces it (a running timer stays).
- * A slot logs one exercise per day: entering a value for one of its choices drops the others' sets.
+ * The exercise's set list on this day, made to hold the workout on screen (typing into a workout other than the
+ * day's replaces it; a running timer stays) and with at least `index + 1` rows. A slot logs one exercise per
+ * day: logging one of its choices drops the others' sets.
  */
-export function enterSet(
-  d: Day,
-  at: { split: string; type: string; slotChoices: string[]; exerciseId: string },
-  index: number,
-  field: keyof SetEntry,
-  value: number | null,
-) {
+function setsFor(d: Day, at: SetTarget, index: number): SetEntry[] {
   const w = useWorkout(d, at.split, at.type, true);
   for (const id of at.slotChoices) if (id !== at.exerciseId) delete w.sets[id];
   const sets = (w.sets[at.exerciseId] ??= []);
   while (sets.length <= index) sets.push({ kg: null, reps: null });
-  sets[index][field] = value;
+  return sets;
+}
+
+/** Logs one value of one set. */
+export function enterSet(
+  d: Day,
+  at: SetTarget,
+  index: number,
+  field: 'kg' | 'reps',
+  value: number | null,
+) {
+  setsFor(d, at, index)[index][field] = value;
+}
+
+/** Marks a set as a warm-up, or back as a working set. */
+export function toggleWarmup(d: Day, at: SetTarget, index: number) {
+  const set = setsFor(d, at, index)[index];
+  if (set.warmup) delete set.warmup;
+  else set.warmup = true;
 }
 
 /** Drops the day's sets for one exercise. */
