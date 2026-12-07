@@ -10,6 +10,7 @@ export const STORAGE = {
   notes: 'tracker-notes-v1',
   extras: 'tracker-extras-v1',
   customWorkouts: 'tracker-custom-workouts-v1',
+  splitDays: 'tracker-split-days-v1',
   auth: 'tracker-auth-v1',
   settings: 'tracker-settings-v1',
   /** Also read by the pre-paint script in index.html. */
@@ -24,6 +25,7 @@ export const LOG_KEYS = [
   STORAGE.notes,
   STORAGE.extras,
   STORAGE.customWorkouts,
+  STORAGE.splitDays,
 ];
 
 /** The stored JSON value, or `fallback` when it's missing, unreadable or storage is blocked. */

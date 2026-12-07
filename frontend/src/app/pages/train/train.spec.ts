@@ -44,7 +44,7 @@ afterEach(() => localStorage.clear());
 describe('Train: your own workouts', () => {
   it('builds an empty workout, adds an exercise and logs it', () => {
     const { el, click, button, type, store } = render();
-    click('+ Empty workout');
+    click('+ Start empty workout');
     type('[aria-label="Name of the new workout"]', 'Push day');
     click('Create');
 
@@ -66,12 +66,12 @@ describe('Train: your own workouts', () => {
       type: 'w-push-day',
       sets: { bench: [{ kg: 60, reps: null }] },
     });
-    expect(el.textContent).toContain('My workouts'); // the program header is still there
+    expect(el.textContent).toContain('Full body split'); // the program card is still there
   });
 
   it('renames and deletes a workout; the program comes back', () => {
     const { el, click, type, store } = render();
-    click('+ Empty workout');
+    click('+ Start empty workout');
     type('[aria-label="Name of the new workout"]', 'Legs');
     click('Create');
     click('Rename');

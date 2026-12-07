@@ -1,4 +1,4 @@
-import { CUSTOM_SPLIT, CustomWorkout, customWorkoutName } from './custom-workouts';
+import { BuiltWorkouts, CUSTOM_SPLIT, customWorkoutName, OWN_SPLIT } from './custom-workouts';
 import { addDays, fmtDay, fromStr, toStr } from './dates';
 import { Day, Days, hasData } from './day.model';
 import { duration, mean, setsText, timeOfDay, totals, workoutDone } from './day-math';
@@ -60,9 +60,16 @@ export function exerciseName(
     .replace(/^./, (c) => c.toUpperCase());
 }
 
-/** A logged workout's title: "Split · Workout", "My workouts · Push day", or the raw id for an unknown one. */
-function workoutTitle(split: string, type: string, customs: CustomWorkout[]): string {
-  if (split === CUSTOM_SPLIT) return `My workouts · ${customWorkoutName(customs, type)}`;
+/** No workouts of your own. */
+const NONE_BUILT: BuiltWorkouts = { free: [], splitDay: [] };
+
+/**
+ * A logged workout's title: "Split · Workout", "My workouts · Push day" (free), "My split · Upper" (your
+ * own split), or the raw id for an unknown one.
+ */
+function workoutTitle(split: string, type: string, built: BuiltWorkouts): string {
+  if (split === CUSTOM_SPLIT) return `My workouts · ${customWorkoutName(built.free, type)}`;
+  if (split === OWN_SPLIT) return `My split · ${customWorkoutName(built.splitDay, type)}`;
   const splitDef = SPLITS.find((s) => s.id === split);
   const name = (splitDef && findWorkout(splitDef, type)?.name) ?? type;
   return splitDef ? `${splitDef.name} · ${name}` : name;
@@ -72,14 +79,14 @@ function workoutTitle(split: string, type: string, customs: CustomWorkout[]): st
 export function summarize(
   day: Day,
   extras: Record<string, ExtraExercise[]>,
-  customs: CustomWorkout[] = [],
+  built: BuiltWorkouts = NONE_BUILT,
 ): DaySummary {
   const t = totals(day.foods);
   let workout: DaySummary['workout'] = null;
   if (day.workout && workoutDone(day)) {
     const { split, type, sets, startedAt, finishedAt } = day.workout;
     workout = {
-      title: workoutTitle(split, type, customs),
+      title: workoutTitle(split, type, built),
       time:
         startedAt && finishedAt
           ? `${duration(Date.parse(finishedAt) - Date.parse(startedAt))} (${timeOfDay(startedAt)}–${timeOfDay(finishedAt)})`

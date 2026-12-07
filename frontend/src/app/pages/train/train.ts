@@ -1,8 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, linkedSignal } from '@angular/core';
-import { defaultOption, filled, suggestWorkout, workoutDone } from '../../core/day-math';
-import { slotChoices, workoutKey } from '../../core/exercises';
-import { CUSTOM_SPLIT } from '../../core/custom-workouts';
-import { findSplit } from '../../core/splits';
+import { filled, suggestWorkout, workoutDone } from '../../core/day-math';
+import { workoutKey } from '../../core/exercises';
+import { CUSTOM_SPLIT, isBuiltSplit } from '../../core/custom-workouts';
 import { chooseWorkout, WorkoutChoice } from '../../core/workout-choice';
 import { TrackerStore } from '../../core/tracker.store';
 import {
@@ -13,9 +12,10 @@ import {
   SetTarget,
   toggleWarmup,
 } from '../../core/workout-session';
-import { AddExercise } from './add-exercise';
+import { AddExercise } from '../../shared/add-exercise';
 import { ExerciseCard, SetInput } from './exercise-card';
-import { ExerciseRow, extraRow, programRow, RowContext, slotChoiceIds } from './exercise-row';
+import { ExerciseRow, extraRow, programRows, RowContext, slotChoiceIds } from './exercise-row';
+import { MyWorkouts } from './my-workouts';
 import { WorkoutPicker } from './workout-picker';
 import { WorkoutTimer } from './workout-timer';
 
@@ -27,8 +27,14 @@ const perScreen = <T>(source: () => string, initial: () => T) =>
 @Component({
   selector: 'app-train',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ExerciseCard, WorkoutTimer, AddExercise, WorkoutPicker],
+  imports: [ExerciseCard, WorkoutTimer, AddExercise, WorkoutPicker, MyWorkouts],
   template: `
+    <app-my-workouts
+      [current]="split().id === free ? workout().id : null"
+      (opened)="pick.set({ split: free, id: $event })"
+      (deleted)="pick.set(null)"
+    />
+
     <app-workout-picker
       [program]="program()"
       [current]="{ split: split().id, id: workout().id }"
@@ -37,7 +43,6 @@ const perScreen = <T>(source: () => string, initial: () => T) =>
       [done]="done()"
       (picked)="pick.set($event)"
       (cleared)="clear()"
-      (deleted)="pick.set(null)"
     />
 
     <app-workout-timer
@@ -67,11 +72,11 @@ const perScreen = <T>(source: () => string, initial: () => T) =>
     }
 
     <section class="card extras">
-      @if (isCustom()) {
+      @if (isBuilt()) {
         <h2>
           <span>{{ workout().name }}</span>
         </h2>
-        <p class="note mt0">Your own workout: add exercises and choose the sets and reps.</p>
+        <p class="note mt0">Yours to build: add exercises and choose the sets and reps.</p>
       } @else {
         <h2><span>Extra exercises</span></h2>
         <p class="note mt0">Added by you, on top of the program.</p>
@@ -79,7 +84,7 @@ const perScreen = <T>(source: () => string, initial: () => T) =>
       @for (r of extras(); track r.opt.id) {
         <app-exercise-card
           [row]="r"
-          [badge]="isCustom() ? null : 'Extra'"
+          [badge]="isBuilt() ? null : 'Extra'"
           (addSet)="addSet(r.slot.id)"
           (entry)="enter(r, $event)"
           (warmup)="toggleWarmup(r, $event)"
@@ -87,7 +92,7 @@ const perScreen = <T>(source: () => string, initial: () => T) =>
           (remove)="removeExtra(r)"
         />
       }
-      @if (adding() || (isCustom() && !extras().length)) {
+      @if (adding() || (isBuilt() && !extras().length)) {
         <app-add-exercise
           [split]="split().id"
           [workout]="workout()"
@@ -98,7 +103,7 @@ const perScreen = <T>(source: () => string, initial: () => T) =>
         <button class="btn ghost" type="button" (click)="adding.set(true)">+ Add exercise</button>
         <p class="note mt10">
           Added exercises come back every time you do {{ workout().name
-          }}{{ isCustom() ? '' : ' in this split' }}, until you remove them.
+          }}{{ isBuilt() ? '' : ' in this split' }}, until you remove them.
         </p>
       }
     </section>
@@ -108,10 +113,14 @@ export class Train {
   protected readonly store = inject(TrackerStore);
   private readonly day = this.store.curDay;
 
-  /** The program split: a day logged with a program keeps it; otherwise the active split. */
+  protected readonly free = CUSTOM_SPLIT;
+
+  /** The split: a day logged with one keeps it (a free workout doesn't count); otherwise the active split. */
   protected readonly program = computed(() => {
     const w = this.day().workout;
-    return w && w.split !== CUSTOM_SPLIT ? findSplit(w.split) : this.store.activeSplit();
+    return w && w.split !== CUSTOM_SPLIT
+      ? this.store.splitFor(w.split, w.type)
+      : this.store.activeSplit();
   });
 
   /** A workout picked on screen but not typed into yet; reset when the date changes. */
@@ -135,7 +144,8 @@ export class Train {
   );
   protected readonly split = computed(() => this.onScreen().split);
   protected readonly workout = computed(() => this.onScreen().workout);
-  protected readonly isCustom = computed(() => this.split().id === CUSTOM_SPLIT);
+  /** A free workout or a day of your own split: all its exercises are ones you added. */
+  protected readonly isBuilt = computed(() => isBuiltSplit(this.split().id));
 
   protected readonly done = computed(() => workoutDone(this.day()));
 
@@ -166,20 +176,14 @@ export class Train {
     };
   });
 
-  protected readonly blocks = computed(() => {
-    const ctx = this.rowContext();
-    const workout = this.workout();
-    const extraIds = this.extraDefs().map((x) => x.id);
-    return workout.blocks.map((block) =>
-      block.map((slot) => {
-        const choices = slotChoices(workout, slot, extraIds);
-        const all = [...choices.program, ...choices.similar];
-        const id = this.swaps()[slot.id] ?? defaultOption(ctx.days, ctx.date, all);
-        const opt = all.find((o) => o.id === id) ?? choices.program[0];
-        return programRow(ctx, slot, opt, choices);
-      }),
-    );
-  });
+  protected readonly blocks = computed(() =>
+    programRows(
+      this.rowContext(),
+      this.workout(),
+      this.extraDefs().map((x) => x.id),
+      this.swaps(),
+    ),
+  );
 
   protected readonly extras = computed(() => {
     const ctx = this.rowContext();

@@ -1,7 +1,7 @@
 import { HttpClient, HttpInterceptorFn } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
-import type { CustomWorkout } from './custom-workouts';
+import type { BuiltKind, CustomWorkout } from './custom-workouts';
 import { Day } from './day.model';
 import type { ExtraExercise } from './exercises';
 import { SettingsService } from './settings.service';
@@ -44,13 +44,14 @@ export class ApiService {
     return this.http.put<Extras>(this.url('/api/extras'), extras);
   }
 
-  getCustomWorkouts(): Observable<CustomWorkouts> {
-    return this.http.get<CustomWorkouts>(this.url('/api/custom-workouts'));
+  /** Your free workouts, or the days of your own split. */
+  getBuilt(kind: BuiltKind): Observable<CustomWorkouts> {
+    return this.http.get<CustomWorkouts>(this.url(BUILT_PATH[kind]));
   }
 
-  /** Replaces all your own workouts on the server. */
-  putCustomWorkouts(workouts: CustomWorkouts): Observable<CustomWorkouts> {
-    return this.http.put<CustomWorkouts>(this.url('/api/custom-workouts'), workouts);
+  /** Replaces that whole list on the server. */
+  putBuilt(kind: BuiltKind, workouts: CustomWorkouts): Observable<CustomWorkouts> {
+    return this.http.put<CustomWorkouts>(this.url(BUILT_PATH[kind]), workouts);
   }
 
   /** Replaces all notes on the server. */
@@ -73,6 +74,12 @@ export interface Notes {
 export interface Extras {
   extras: Record<string, ExtraExercise[]>;
 }
+
+/** Where each list of workouts you built lives. */
+const BUILT_PATH: Record<BuiltKind, string> = {
+  free: '/api/custom-workouts',
+  splitDay: '/api/split-days',
+};
 
 /** Workouts you built yourself, in order; mirrors the backend's CustomWorkoutsDto. */
 export interface CustomWorkouts {

@@ -8,8 +8,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Workouts you built yourself, in the order you made them. Stored as a whole: saving replaces the list.
- * Their exercises live with the extras ("custom/<id>"), their logged sets with the day, like any other.
+ * Workouts you built yourself, in the order you made them: free workouts and the days of your own split, each
+ * kind its own list. Stored as a whole: saving one kind replaces that list and leaves the other alone.
+ * Their exercises live with the extras ("custom/<id>", "mysplit/<id>"), their logged sets with the day.
  */
 @Service
 public class CustomWorkoutsService {
@@ -25,24 +26,24 @@ public class CustomWorkoutsService {
     }
 
     @Transactional(readOnly = true)
-    public List<Workout> all() {
-        return repo.findAllByOrderByPosition().stream()
+    public List<Workout> all(WorkoutKind kind) {
+        return repo.findAllByKindOrderByPosition(kind).stream()
                 .map(w -> new Workout(w.getId(), w.getName(), w.isArchived()))
                 .toList();
     }
 
-    /** Replaces the list. A workout listed twice is kept once, at its first place. */
+    /** Replaces the list of this kind. A workout listed twice is kept once, at its first place. */
     @Transactional
-    public List<Workout> replaceAll(List<Workout> workouts) {
-        repo.deleteAllInBatch(); // runs at once, so saving the same ids again can't clash
+    public List<Workout> replaceAll(WorkoutKind kind, List<Workout> workouts) {
+        repo.deleteAllByKindNow(kind);
         Set<String> seen = new HashSet<>();
         List<CustomWorkout> rows = new ArrayList<>();
         for (Workout w : workouts) {
             if (seen.add(w.id())) {
-                rows.add(new CustomWorkout(w.id(), w.name().strip(), rows.size(), w.archived()));
+                rows.add(new CustomWorkout(kind, w.id(), w.name().strip(), rows.size(), w.archived()));
             }
         }
         repo.saveAll(rows);
-        return all();
+        return all(kind);
     }
 }

@@ -13,9 +13,12 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-/** Workouts you built yourself; see {@link CustomWorkoutsService}. PUT replaces them all. */
+/**
+ * Workouts you built yourself ({@code /api/custom-workouts}) and the days of your own split
+ * ({@code /api/split-days}); see {@link CustomWorkoutsService}. PUT replaces that whole list.
+ */
 @RestController
-@RequestMapping("/api/custom-workouts")
+@RequestMapping("/api")
 public class CustomWorkoutsController {
 
     /** {@code archived} may be left out (false). */
@@ -34,17 +37,30 @@ public class CustomWorkoutsController {
         this.service = service;
     }
 
-    @GetMapping
-    public CustomWorkoutsDto get() {
-        return toDto(service.all());
+    @GetMapping("/custom-workouts")
+    public CustomWorkoutsDto getFree() {
+        return toDto(service.all(WorkoutKind.FREE));
     }
 
-    @PutMapping
-    public CustomWorkoutsDto put(@Valid @RequestBody CustomWorkoutsDto body) {
-        List<CustomWorkoutsService.Workout> workouts = body.workouts().stream()
+    @PutMapping("/custom-workouts")
+    public CustomWorkoutsDto putFree(@Valid @RequestBody CustomWorkoutsDto body) {
+        return toDto(service.replaceAll(WorkoutKind.FREE, fromDto(body)));
+    }
+
+    @GetMapping("/split-days")
+    public CustomWorkoutsDto getSplitDays() {
+        return toDto(service.all(WorkoutKind.SPLIT_DAY));
+    }
+
+    @PutMapping("/split-days")
+    public CustomWorkoutsDto putSplitDays(@Valid @RequestBody CustomWorkoutsDto body) {
+        return toDto(service.replaceAll(WorkoutKind.SPLIT_DAY, fromDto(body)));
+    }
+
+    private static List<CustomWorkoutsService.Workout> fromDto(CustomWorkoutsDto body) {
+        return body.workouts().stream()
                 .map(w -> new CustomWorkoutsService.Workout(w.id(), w.name(), Boolean.TRUE.equals(w.archived())))
                 .toList();
-        return toDto(service.replaceAll(workouts));
     }
 
     private static CustomWorkoutsDto toDto(List<CustomWorkoutsService.Workout> workouts) {

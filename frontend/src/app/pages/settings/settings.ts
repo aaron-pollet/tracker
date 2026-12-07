@@ -1,20 +1,23 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { todayStr } from '../../core/dates';
 import { AuthService } from '../../core/auth.service';
+import { OWN_SPLIT } from '../../core/custom-workouts';
 import { SettingsService } from '../../core/settings.service';
 import { Split, SPLITS } from '../../core/splits';
 import { THEMES, ThemeService } from '../../core/theme.service';
 import { TrackerStore } from '../../core/tracker.store';
+import { SplitBuilder } from './split-builder';
 
 /** The Settings tab: split, appearance, account, server and backups. */
 @Component({
   selector: 'app-settings',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [SplitBuilder],
   template: `
     <section class="card">
       <h2><span>Workout split</span><span>active</span></h2>
       <ul class="splits" role="radiogroup" aria-label="Active workout split">
-        @for (s of splits; track s.id) {
+        @for (s of splits(); track s.id) {
           <li>
             <label class="split-opt">
               <input
@@ -38,6 +41,10 @@ import { TrackerStore } from '../../core/tracker.store';
         time") carries over between splits for exercises they share.
       </p>
     </section>
+
+    @if (store.activeSplitId() === own) {
+      <app-split-builder />
+    }
 
     <section class="card">
       <h2><span>Appearance</span></h2>
@@ -113,7 +120,9 @@ export class Settings {
   protected readonly store = inject(TrackerStore);
   protected readonly theme = inject(ThemeService);
   protected readonly themes = THEMES;
-  protected readonly splits = SPLITS;
+  protected readonly own = OWN_SPLIT;
+  /** The programs, and last your own split. */
+  protected readonly splits = computed(() => [...SPLITS, this.store.splitFor(OWN_SPLIT)]);
   protected readonly workoutNames = (s: Split) => s.workouts.map((w) => w.name).join(' → ');
   protected readonly message = signal<{ text: string; error?: boolean } | null>(null);
 

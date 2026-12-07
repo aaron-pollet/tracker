@@ -1,14 +1,34 @@
 import { foldText } from './exercises';
-import { Split, WorkoutDef } from './splits';
+import { isSplitId, Split, WorkoutDef } from './splits';
 
 /**
- * Workouts you build yourself, from an empty workout. They act as one extra split, "custom": a day that logs
- * one stores split "custom" and the workout's id, and its exercises are extras keyed "custom/<id>", so sets,
- * notes, "Last time" and progression work as in any program. Deleting one only archives it, so old days
- * keep its name.
+ * Workouts you build yourself. Free workouts (the Train tab's "Start empty workout") act as one extra split,
+ * "custom"; the days of your own split (built in Settings) are the split "mysplit". A day that logs one stores
+ * that split and the workout's id, and its exercises are extras keyed "<split>/<id>", so sets, notes,
+ * "Last time" and progression work as in any program. Deleting one only archives it, so old days keep its
+ * name.
  */
 
 export const CUSTOM_SPLIT = 'custom';
+export const OWN_SPLIT = 'mysplit';
+
+/** Which list a workout you built is in: free workouts, or the days of your own split. */
+export type BuiltKind = 'free' | 'splitDay';
+
+/** Both lists, by kind. */
+export type BuiltWorkouts = Record<BuiltKind, CustomWorkout[]>;
+
+/** Id prefixes, so the two lists never share an id: "w-push-day", "d-upper". */
+export const ID_PREFIX: Record<BuiltKind, string> = { free: 'w', splitDay: 'd' };
+
+/** The day a new split of your own starts with. */
+export const FIRST_DAY = 'Day 1';
+
+/** A split you can make active: a program, or your own. */
+export const isActiveSplitId = (id: unknown): id is string => isSplitId(id) || id === OWN_SPLIT;
+
+/** Whether a split's workouts are ones you built (they start empty and are all extras). */
+export const isBuiltSplit = (id: string) => id === CUSTOM_SPLIT || id === OWN_SPLIT;
 
 /** A workout you built. */
 export interface CustomWorkout {
@@ -41,9 +61,9 @@ export function cleanCustomWorkouts(raw: unknown): CustomWorkout[] {
 }
 
 /** A new id from the name ("Push day" → "w-push-day"), with a number added when it's taken. */
-export function customWorkoutId(name: string, taken: ReadonlySet<string>): string {
+export function customWorkoutId(name: string, taken: ReadonlySet<string>, prefix = 'w'): string {
   const slug = foldText(name).trim().replace(/\s+/g, '-').slice(0, ID_SLUG_MAX).replace(/-+$/, '');
-  const base = `w-${slug || 'workout'}`;
+  const base = `${prefix}-${slug || 'workout'}`;
   let id = base;
   for (let n = 2; taken.has(id); n++) id = `${base}-${n}`;
   return id;
@@ -57,18 +77,37 @@ export const activeCustomWorkouts = (list: CustomWorkout[]) => list.filter((w) =
  * in it even when archived or unknown (the one a day logged).
  */
 export function customSplit(list: CustomWorkout[], keep?: string): Split {
+  return {
+    id: CUSTOM_SPLIT,
+    name: 'My workouts',
+    description: 'Workouts you built yourself.',
+    workouts: asWorkouts(list, keep),
+  };
+}
+
+/**
+ * The split you built in Settings. Never without a day: with none (yet) it has an empty "Day 1", the same
+ * id the first day you add gets, so exercises added to it before it's saved still belong to it.
+ */
+export function ownSplit(days: CustomWorkout[], keep?: string): Split {
+  const workouts = asWorkouts(days, keep);
+  const first = { id: customWorkoutId(FIRST_DAY, new Set(), ID_PREFIX.splitDay), name: FIRST_DAY };
+  return {
+    id: OWN_SPLIT,
+    name: 'My split',
+    description: 'Build your own split from scratch: add days, then their exercises.',
+    workouts: workouts.length ? workouts : [{ ...first, blocks: [] }],
+  };
+}
+
+function asWorkouts(list: CustomWorkout[], keep?: string): WorkoutDef[] {
   const workouts: WorkoutDef[] = list
     .filter((w) => !w.archived || w.id === keep)
     .map((w) => ({ id: w.id, name: w.name, blocks: [] }));
   if (keep && !workouts.some((w) => w.id === keep)) {
     workouts.push({ id: keep, name: 'Deleted workout', blocks: [] });
   }
-  return {
-    id: CUSTOM_SPLIT,
-    name: 'My workouts',
-    description: 'Workouts you built yourself.',
-    workouts,
-  };
+  return workouts;
 }
 
 /** A logged custom workout's name, for history; "My workout" once it's gone completely. */

@@ -103,9 +103,11 @@ describe('agenda', () => {
       ...emptyDay('2026-12-12'),
       workout: { split: 'custom', type: 'w-push', sets: { bench: [{ kg: 60, reps: 10 }] } },
     };
-    expect(summarize(day, {}, [{ id: 'w-push', name: 'Push day' }]).workout?.title).toBe(
-      'My workouts · Push day',
-    );
-    expect(summarize(day, {}, []).workout?.title).toBe('My workouts · My workout');
+    const built = { free: [{ id: 'w-push', name: 'Push day' }], splitDay: [] };
+    expect(summarize(day, {}, built).workout?.title).toBe('My workouts · Push day');
+    expect(summarize(day, {}).workout?.title).toBe('My workouts · My workout');
+    const mine = { ...day, workout: { ...day.workout, split: 'mysplit', type: 'd-upper' } };
+    const days = { free: [], splitDay: [{ id: 'd-upper', name: 'Upper' }] };
+    expect(summarize(mine, {}, days).workout?.title).toBe('My split · Upper');
   });
 });

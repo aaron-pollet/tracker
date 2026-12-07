@@ -7,7 +7,7 @@ import {
   output,
   signal,
 } from '@angular/core';
-import { MAX_SETS } from '../../core/day.model';
+import { MAX_SETS } from '../core/day.model';
 import {
   customExerciseId,
   EXERCISE_NAMES,
@@ -15,9 +15,9 @@ import {
   EXTRA_REPS_MAX,
   searchCatalog,
   workoutKey,
-} from '../../core/exercises';
-import { WorkoutDef } from '../../core/splits';
-import { TrackerStore } from '../../core/tracker.store';
+} from '../core/exercises';
+import { WorkoutDef } from '../core/splits';
+import { TrackerStore } from '../core/tracker.store';
 
 const CUSTOM = 'custom';
 const DEFAULT_SETS = 3;
