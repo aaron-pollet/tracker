@@ -5,7 +5,7 @@ on:
     branches: [main]
     paths: ["frontend/**", ".github/workflows/frontend-pages.yml"]
   pull_request:
-    paths: ["frontend/**"]
+    paths: ["frontend/**", ".github/workflows/frontend-pages.yml"]
   workflow_dispatch:
 
 permissions:
@@ -13,8 +13,9 @@ permissions:
   pages: write
   id-token: write
 
+# One group per branch or PR, so a PR's checks never cancel a deploy from main.
 concurrency:
-  group: pages
+  group: pages-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
