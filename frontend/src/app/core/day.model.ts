@@ -13,6 +13,8 @@ export interface Food {
 export interface SetEntry {
   kg: number | null;
   reps: number | null;
+  /** A warm-up: logged, but left out of "last time" and progression. Absent on working sets. */
+  warmup?: true;
 }
 
 export interface Workout {
@@ -97,7 +99,9 @@ function toFood(raw: unknown): Food {
 
 function toSet(raw: unknown): SetEntry {
   const s = loose(raw);
-  return { kg: toNumber(s['kg']), reps: toNumber(s['reps']) };
+  const set: SetEntry = { kg: toNumber(s['kg']), reps: toNumber(s['reps']) };
+  if (s['warmup'] === true) set.warmup = true;
+  return set;
 }
 
 /** A workout with a valid type, or null; a finish before the start is dropped. */

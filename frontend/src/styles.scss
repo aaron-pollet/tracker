@@ -577,6 +577,45 @@ select.in {
   font-size: 16px;
   color: var(--muted);
   text-align: center;
+  /* A button (tap to mark a warm-up) that looks like the plain set number it replaces. */
+  height: 40px;
+  padding: 0;
+  border: 1px dashed transparent;
+  border-radius: 8px;
+  background: none;
+  cursor: pointer;
+}
+.sets .sn.warm {
+  color: var(--accent);
+  border-color: var(--accent);
+  font-size: 13px;
+}
+.sets input.warm {
+  opacity: 0.7;
+}
+.advice {
+  font-size: 13px;
+  margin: 0 0 8px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  border-left: 3px solid var(--accent);
+  background: var(--accent-soft);
+}
+.advice.next {
+  border-left-color: var(--good);
+}
+.ex-foot {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 8px;
+}
+.ex-foot .addset {
+  margin-top: 0;
+}
+.ex-foot + .tip {
+  margin-top: 8px;
 }
 .sets .hd {
   font-size: 11px;

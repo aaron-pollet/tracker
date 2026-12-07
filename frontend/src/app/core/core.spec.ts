@@ -326,6 +326,26 @@ describe('normalizeDay', () => {
     });
   });
 
+  it('keeps the warm-up flag only when it is true', () => {
+    const d = normalizeDay({
+      date: '2026-12-07',
+      workout: {
+        split: 'gzclp',
+        type: 'd1',
+        sets: {
+          squat: [
+            { kg: 40, reps: 8, warmup: true },
+            { kg: 100, reps: 3, warmup: false },
+          ],
+        },
+      },
+    });
+    expect(d?.workout?.sets['squat']).toEqual([
+      { kg: 40, reps: 8, warmup: true },
+      { kg: 100, reps: 3 },
+    ]);
+  });
+
   it('drops numbers it cannot read instead of logging them as 0', () => {
     const d = normalizeDay({
       date: '2026-12-07',

@@ -63,7 +63,7 @@ public class DayController {
                 .toList();
         DayService.Workout w = d.workout();
         DayDto.Workout workout = w == null ? null : new DayDto.Workout(w.split(), w.type(),
-                mapSets(w.sets(), s -> new DayDto.SetEntry(s.kg(), s.reps())), w.startedAt(), w.finishedAt());
+                mapSets(w.sets(), s -> new DayDto.SetEntry(s.kg(), s.reps(), s.warmup())), w.startedAt(), w.finishedAt());
         return new DayDto(d.date(), d.weight(), d.tennis(), foods, workout);
     }
 
@@ -73,7 +73,8 @@ public class DayController {
                 .toList();
         DayDto.Workout w = d.workout();
         DayService.Workout workout = w == null ? null : new DayService.Workout(w.split(), w.type(),
-                mapSets(w.sets(), s -> s == null ? null : new DayService.SetEntry(s.kg(), s.reps())),
+                mapSets(w.sets(), s -> s == null ? null
+                        : new DayService.SetEntry(s.kg(), s.reps(), Boolean.TRUE.equals(s.warmup()))),
                 w.startedAt(), w.finishedAt());
         return new DayService.Day(d.date(), d.weight(), d.tennis(), foods, workout);
     }

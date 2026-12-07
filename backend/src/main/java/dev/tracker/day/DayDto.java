@@ -44,8 +44,10 @@ public record DayDto(
             Instant finishedAt) {
     }
 
+    /** {@code warmup} may be left out (false): warm-ups are logged but don't count for progression. */
     public record SetEntry(
             @PositiveOrZero @DecimalMax("1000") BigDecimal kg,
-            @Min(0) @Max(1000) Integer reps) {
+            @Min(0) @Max(1000) Integer reps,
+            Boolean warmup) {
     }
 }

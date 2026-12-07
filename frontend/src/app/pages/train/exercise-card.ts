@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, input, output, signal } from '@angular/core';
-import { MAX_SETS, SetEntry } from '../../core/day.model';
+import { MAX_SETS } from '../../core/day.model';
 import { NOTE_MAX } from '../../core/exercises';
 import { parseDecimal } from '../../core/numbers';
 import { ExerciseRow } from './exercise-row';
@@ -7,11 +7,11 @@ import { ExerciseRow } from './exercise-row';
 /** One value typed into a set row. */
 export interface SetInput {
   index: number;
-  field: keyof SetEntry;
+  field: 'kg' | 'reps';
   value: number | null;
 }
 
-/** One exercise: swap picker, note, last time's sets and today's set inputs. Presentational only. */
+/** One exercise: swap picker, note, last time's sets, what to lift and today's set inputs. Presentational only. */
 @Component({
   selector: 'app-exercise-card',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -84,33 +84,67 @@ export interface SetInput {
       <p class="ex-note">{{ s.note }}</p>
     }
     <div class="last">{{ s.lastLabel }}</div>
+    @if (s.advice; as a) {
+      <p class="advice" [class.next]="a.when === 'next'" role="status">
+        <b>{{ a.when === 'next' ? 'Next time' : 'Today' }}:</b> {{ a.text }}
+      </p>
+    }
     <div class="sets">
-      <span></span><span class="hd">kg</span><span class="hd">reps</span>
-      @for (i of s.rows; track i) {
-        <span class="sn">{{ i + 1 }}</span>
+      <span class="hd">set</span><span class="hd">kg</span><span class="hd">reps</span>
+      @for (r of s.rows; track r.index) {
+        <button
+          class="sn"
+          type="button"
+          [class.warm]="r.warmup"
+          [attr.aria-pressed]="r.warmup"
+          [attr.aria-label]="
+            s.opt.name +
+            ' set ' +
+            (r.index + 1) +
+            (r.warmup ? ': warm-up, tap to make it a working set' : ': tap to mark as warm-up')
+          "
+          (click)="warmup.emit(r.index)"
+        >
+          {{ r.label }}
+        </button>
         <input
           class="in num"
+          [class.warm]="r.warmup"
           type="text"
           inputmode="decimal"
           autocomplete="off"
-          [value]="s.mine[i]?.kg ?? ''"
-          [placeholder]="s.last?.sets?.[i]?.kg ?? ''"
-          (input)="enter(i, 'kg', $event)"
-          [attr.aria-label]="s.opt.name + ' set ' + (i + 1) + ' kg'"
+          [value]="s.mine[r.index]?.kg ?? ''"
+          [placeholder]="r.placeholder.kg"
+          (input)="enter(r.index, 'kg', $event)"
+          [attr.aria-label]="s.opt.name + ' set ' + (r.index + 1) + ' kg'"
         />
         <input
           class="in num"
+          [class.warm]="r.warmup"
           type="number"
           inputmode="numeric"
-          [value]="s.mine[i]?.reps ?? ''"
-          [placeholder]="s.last?.sets?.[i]?.reps ?? ''"
-          (input)="enter(i, 'reps', $event)"
-          [attr.aria-label]="s.opt.name + ' set ' + (i + 1) + ' reps'"
+          [value]="s.mine[r.index]?.reps ?? ''"
+          [placeholder]="r.placeholder.reps"
+          (input)="enter(r.index, 'reps', $event)"
+          [attr.aria-label]="s.opt.name + ' set ' + (r.index + 1) + ' reps'"
         />
       }
     </div>
-    @if (s.rows.length < maxRows) {
-      <button class="btn ghost small addset" type="button" (click)="addSet.emit()">+ Set</button>
+    <div class="ex-foot">
+      @if (s.rows.length < maxRows) {
+        <button class="btn ghost small addset" type="button" (click)="addSet.emit()">+ Set</button>
+      }
+      <button
+        class="btn ghost small"
+        type="button"
+        [attr.aria-expanded]="showTip()"
+        (click)="showTip.set(!showTip())"
+      >
+        How to progress
+      </button>
+    </div>
+    @if (showTip()) {
+      <p class="tip">{{ s.tip }} Tap a set number to mark it as a warm-up: warm-ups don't count.</p>
     }
   `,
 })
@@ -122,12 +156,15 @@ export class ExerciseCard {
   readonly entry = output<SetInput>();
   readonly note = output<string>();
   readonly remove = output<void>();
+  /** The set at this index was tapped: toggle it between warm-up and working set. */
+  readonly warmup = output<number>();
 
   protected readonly maxRows = MAX_SETS;
   protected readonly noteMax = NOTE_MAX;
   protected readonly editingNote = signal(false);
+  protected readonly showTip = signal(false);
 
-  protected enter(index: number, field: keyof SetEntry, e: Event) {
+  protected enter(index: number, field: 'kg' | 'reps', e: Event) {
     this.entry.emit({ index, field, value: parseDecimal((e.target as HTMLInputElement).value) });
   }
 

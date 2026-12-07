@@ -49,6 +49,16 @@ Splits are defined in code in `frontend/src/app/core/splits.ts`; pick the active
   Adding one has a search box: type part of a name (accents and case are ignored) to filter the catalog, grouped by movement; if nothing fits, **+ Add "…" as your own exercise** adds what you typed.
 - **Workout timer.** **Start workout** starts a clock on the Train tab; **Finish workout** stops it and shows the duration (e.g. "Finished in 56:12 · 17:02–17:58"), with **Resume** if you tapped it too early. Finishing within 20 seconds of starting asks whether to cancel the workout instead (this removes that day's workout and its sets), finish anyway, or keep going. The times are stored on the day (`day_log.workout_started_at` / `workout_finished_at`, migration V4) and shown in the Log.
 
+## Progression
+
+Every exercise card says what to lift: before you log, **Today** (from last time); once all your working sets are in, **Next time**. The rules live in `frontend/src/app/core/progression.ts`.
+
+- **Double progression** by default: stay at a weight and build reps inside the program's range; once every working set reaches the top, add the smallest jump the equipment allows and start again at the bottom. Missing the bottom of the range twice in a row at the same weight means dropping about 10%.
+- **Jumps by equipment** (each catalog exercise has a type; exercises you add are typed from their name): barbell lower body +5 kg (or 2.5), barbell upper body +2.5 kg (or 1.25), dumbbells the next pair up (+2 kg), machines +5 kg, leg press and hack squat +10 kg, small cable and machine work +2.5 kg, bodyweight work reps first and then +2.5 kg or a harder variation, assisted machines 5 kg less help.
+- **Programs with their own scheme** follow it: Basic Beginner's 3×5+ and GZCLP's T1/T2/T3 rules.
+- **Warm-ups**: tap a set number to mark it **W**. Warm-ups are saved (`workout_set.warmup`) and shown as "+N warm-ups", but never count for "Last time" placeholders of working sets or for suggestions.
+- **How to progress** on each card explains the rule for that exercise.
+
 ## Log (agenda)
 
 The **Log** tab shows a month calendar with a dot per day for a workout, food, a weigh-in and tennis, plus a month summary. Tap a day to see what you logged (weight, kcal and macros against the target, the workout with every exercise's sets); **Open this day** jumps to it on the other tabs to edit.

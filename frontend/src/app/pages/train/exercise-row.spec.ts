@@ -49,4 +49,57 @@ describe('exercise rows', () => {
     expect(r).toMatchObject({ extra: true, similar: [], noteKey: 'gzclp/d1/x-facepull' });
     expect(r.opt.reps).toBe('–');
   });
+
+  it('suggests today from last time, then next time once the working sets are in', () => {
+    const squat = choices.program[0];
+    const target = Number(squat.reps.split(/\D/)[0]);
+    const full = Array.from({ length: squat.sets }, () => ({ kg: 100, reps: target + 10 }));
+    const earlier = {
+      ...emptyDay('2026-12-04'),
+      workout: { split: 'gzclp', type: 'd1', sets: { [squat.id]: full } },
+    };
+    const before = programRow(ctx({ days: { '2026-12-04': earlier } }), slot, squat, choices);
+    expect(before.advice).toEqual({ when: 'today', text: 'Add 5 kg: 105 kg (or 102.5 kg).' });
+
+    const today = programRow(
+      ctx({ sets: { [squat.id]: full.map((x) => ({ ...x, kg: 105 })) } }),
+      slot,
+      squat,
+      choices,
+    );
+    expect(today.advice?.when).toBe('next');
+    expect(programRow(ctx(), slot, squat, choices).advice).toBeNull(); // first time: nothing to go on
+  });
+
+  it('adds a row per warm-up and matches placeholders to the same kind of set last time', () => {
+    const squat = choices.program[0];
+    const earlier = {
+      ...emptyDay('2026-12-04'),
+      workout: {
+        split: 'gzclp',
+        type: 'd1',
+        sets: {
+          [squat.id]: [
+            { kg: 40, reps: 8, warmup: true as const },
+            { kg: 100, reps: 3 },
+          ],
+        },
+      },
+    };
+    const r = programRow(
+      ctx({
+        days: { '2026-12-04': earlier },
+        sets: { [squat.id]: [{ kg: null, reps: null, warmup: true }] },
+      }),
+      slot,
+      squat,
+      choices,
+    );
+    expect(r.rows.length).toBe(squat.sets + 1);
+    expect(r.rows.slice(0, 3).map((x) => [x.label, x.placeholder.kg])).toEqual([
+      ['W', '40'],
+      ['1', '100'],
+      ['2', ''],
+    ]);
+  });
 });

@@ -7,6 +7,7 @@ import {
   finishTimer,
   resumeTimer,
   startTimer,
+  toggleWarmup,
   workoutTimer,
 } from './workout-session';
 
@@ -79,6 +80,17 @@ describe('set entry', () => {
     expect(Object.keys(d.workout!.sets)).toEqual(['legpress']);
   });
 
+  it('marks a set as a warm-up and back, creating the row if needed', () => {
+    const d = emptyDay('2026-12-07');
+    toggleWarmup(d, squat, 1);
+    expect(d.workout!.sets['squat']).toEqual([
+      { kg: null, reps: null },
+      { kg: null, reps: null, warmup: true },
+    ]);
+    toggleWarmup(d, squat, 1);
+    expect(d.workout!.sets['squat'][1]).toEqual({ kg: null, reps: null });
+  });
+
   it('keeps a running timer when you log a different workout', () => {
     const d = dayWith((d) => startTimer(d, 'gzclp', 'd2', T0));
     enterSet(d, squat, 0, 'kg', 80);
@@ -129,5 +141,14 @@ describe('last sets', () => {
         ],
       }),
     ).toBe('Last (1 Dec): 80kg×5, BW×10');
+    expect(
+      lastSetsLabel({
+        date: '2026-12-01',
+        sets: [
+          { kg: 40, reps: 8, warmup: true },
+          { kg: 80, reps: 5 },
+        ],
+      }),
+    ).toBe('Last (1 Dec): 80kg×5 (+1 warm-up)');
   });
 });

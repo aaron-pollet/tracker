@@ -81,15 +81,30 @@ function workoutDates(days: Days): string[] {
   return ks;
 }
 
-/** The most recent earlier day with any sets logged for this exercise, whatever workout or split it was in. */
-export function lastSets(days: Days, s: string, exId: string) {
+/** One earlier session of an exercise: the date and the sets logged (warm-ups included). */
+export interface Session {
+  date: string;
+  sets: SetEntry[];
+}
+
+/** Up to `count` earlier days with sets logged for this exercise, newest first, whatever workout or split. */
+export function previousSessions(days: Days, s: string, exId: string, count: number): Session[] {
+  const out: Session[] = [];
   for (const k of workoutDates(days)) {
+    if (out.length === count) break;
     if (k >= s) continue;
     const sets = days[k].workout!.sets[exId];
-    if (sets?.some(filled)) return { date: k, sets };
+    if (sets?.some(filled)) out.push({ date: k, sets });
   }
-  return null;
+  return out;
 }
+
+/** The most recent earlier session of this exercise. */
+export const lastSets = (days: Days, s: string, exId: string): Session | null =>
+  previousSessions(days, s, exId, 1)[0] ?? null;
+
+/** Filled working sets: warm-ups left out. */
+export const workingSets = (sets: SetEntry[]) => sets.filter((x) => filled(x) && !x.warmup);
 
 /**
  * Which exercise of a slot to show, out of its choices (the program's options and any swaps): the one with
@@ -126,17 +141,19 @@ export function recentFoods(days: Days): Food[] {
   return out;
 }
 
-/** The filled sets in short form: "50kg×7, BW×10" (BW: body weight, no kg entered). */
+/** The filled sets in short form: "w 20kg×10, 50kg×7, BW×10" (w: warm-up; BW: body weight, no kg entered). */
 export const setsText = (sets: SetEntry[]) =>
   sets
     .filter(filled)
-    .map((x) => `${x.kg != null ? x.kg + 'kg' : 'BW'}×${x.reps ?? '–'}`)
+    .map((x) => `${x.warmup ? 'w ' : ''}${x.kg != null ? x.kg + 'kg' : 'BW'}×${x.reps ?? '–'}`)
     .join(', ');
 
-/** "Last (1 Dec): 50kg×7, BW×10", or a first-time hint. */
-export function lastSetsLabel(last: { date: string; sets: SetEntry[] } | null): string {
+/** "Last (1 Dec): 50kg×7, BW×10" (working sets; warm-ups counted at the end), or a first-time hint. */
+export function lastSetsLabel(last: Session | null): string {
   if (!last) return 'First time: start light, 3–4 reps in reserve.';
-  return `Last (${fmtShort(last.date)}): ${setsText(last.sets)}`;
+  const warmups = last.sets.filter((x) => filled(x) && x.warmup).length;
+  const extra = warmups ? ` (+${warmups} warm-up${warmups === 1 ? '' : 's'})` : '';
+  return `Last (${fmtShort(last.date)}): ${setsText(workingSets(last.sets))}${extra}`;
 }
 
 /** Rounded, with thousands separators: "1,950". */
