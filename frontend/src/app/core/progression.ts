@@ -264,6 +264,30 @@ export function parseTarget(reps: string): RepTarget | null {
   return { low, high, amrap: !!m[3], unit: UNITS[m[4] ?? ''] ?? 'reps' };
 }
 
+/** "12–15 + 4–6 ×3": a set, then mini-sets (rest-pause). */
+const REST_PAUSE = /^(.+?)\s*\+\s*(.+?)\s*[×x]\s*(\d+)$/;
+
+/**
+ * A target per set, heaviest first: "5–6 / 6–7 / 7–8" (reverse pyramid) or "12–15 + 4–6 ×3" (rest-pause:
+ * a set, then 3 mini-sets at the same weight). Null for a single range like "8–12".
+ */
+export function parseSetTargets(reps: string): RepTarget[] | null {
+  const rp = REST_PAUSE.exec(reps.trim());
+  const parts = rp
+    ? [rp[1], ...Array<string>(Number(rp[3])).fill(rp[2])]
+    : reps.split('/').map((x) => x.trim());
+  if (parts.length < 2) return null;
+  const targets = parts.map(parseTarget);
+  return targets.every((t) => t != null) ? (targets as RepTarget[]) : null;
+}
+
+/** One set's plan next time: its weight, the change (0: keep it and aim for `reps`). */
+export interface SetStep {
+  kg: number | null;
+  add: number;
+  reps: number;
+}
+
 /** What to do next time. */
 export type Advice =
   | { action: 'add'; from: number; to: number; alt: number | null; eachSet: boolean }
@@ -271,7 +295,8 @@ export type Advice =
   | { action: 'reps'; weight: number | null; reps: number; lastSet: boolean }
   | { action: 'hold'; weight: number | null; reps: number }
   | { action: 'deload'; from: number; to: number }
-  | { action: 'scheme'; text: string };
+  | { action: 'scheme'; text: string }
+  | { action: 'perSet'; sets: SetStep[] };
 
 /** Everything the advice depends on. Sessions are newest first and may include warm-ups. */
 export interface ProgressionInput {
@@ -398,6 +423,46 @@ function gzclp(kind: LoadKind, input: ProgressionInput, target: RepTarget): Advi
   };
 }
 
+/**
+ * Per-set targets. At one weight (rest-pause, or straight sets) it's double progression over all the sets
+ * together: every set at the top of its range, add weight. At different weights (reverse pyramid, heaviest
+ * first) each set progresses on its own: at the top of its range it gets heavier, otherwise aim for the top.
+ */
+function perSetProgression(
+  kind: LoadKind,
+  input: ProgressionInput,
+  targets: RepTarget[],
+): Advice | null {
+  const d = done(input.session);
+  if (!d) return null;
+  const targetOf = (i: number) => targets[Math.min(i, targets.length - 1)];
+  const atTop = (reps: number, i: number) => reps >= targetOf(i).high;
+  if (d.sameWeight) {
+    if (d.reps.length >= targets.length && d.reps.every(atTop)) return heavier(kind, d);
+    const low = d.reps.some((r, i) => r < targetOf(i).low);
+    const before = done(input.previous ?? []);
+    const twice =
+      low &&
+      d.top != null &&
+      before?.top === d.top &&
+      before.reps.some((r, i) => r < targetOf(i).low);
+    if (twice) return lighter(kind, d.top!);
+    return { action: 'perSet', sets: targets.map((t) => ({ kg: d.top, add: 0, reps: t.high })) };
+  }
+  const rule = KINDS[kind];
+  const step = kind === 'assisted' ? -rule.step : rule.step;
+  const heaviestFirst = workingSets(input.session)
+    .filter((x) => x.reps != null)
+    .sort((a, b) => (b.kg ?? 0) - (a.kg ?? 0));
+  return {
+    action: 'perSet',
+    sets: heaviestFirst.slice(0, targets.length).map((x, i) => {
+      const up = x.kg != null && atTop(x.reps!, i);
+      return { kg: x.kg, add: up ? step : 0, reps: targetOf(i).high };
+    }),
+  };
+}
+
 /** Programs that bring their own progression; everything else uses double progression. */
 const PROGRAM_RULES: Record<
   string,
@@ -410,6 +475,8 @@ const PROGRAM_RULES: Record<
 
 /** What to do after this session, or null when there's nothing to go on (no reps logged, or no target). */
 export function nextStep(input: ProgressionInput): Advice | null {
+  const perSet = parseSetTargets(input.reps);
+  if (perSet) return perSetProgression(loadKind(input.exerciseId, input.name), input, perSet);
   const target = parseTarget(input.reps);
   if (!target) return null;
   const kind = loadKind(input.exerciseId, input.name);
@@ -419,7 +486,7 @@ export function nextStep(input: ProgressionInput): Advice | null {
 
 /** The advice in words, e.g. "Add 2.5 kg: 62.5 kg (or 61.25 kg)". */
 export function adviceText(a: Advice, reps: string): string {
-  const unit = parseTarget(reps)?.unit ?? 'reps';
+  const unit = (parseTarget(reps) ?? parseSetTargets(reps)?.[0])?.unit ?? 'reps';
   const at = (kg: number | null) => (kg == null ? '' : ` (${fmtKg(kg)} kg)`);
   switch (a.action) {
     case 'add': {
@@ -444,7 +511,27 @@ export function adviceText(a: Advice, reps: string): string {
         : `Missed the range twice: drop to ${fmtKg(a.to)} kg (about −10%) and build back up.`;
     case 'scheme':
       return a.text;
+    case 'perSet':
+      return perSetText(a.sets, unit);
   }
+}
+
+/** "Same weight (8 kg): aim for 15, 6, 6, 6 reps." or "Set 1: 52.5 kg (+2.5) · Set 2: 45 kg, aim for 7 …". */
+function perSetText(sets: SetStep[], unit: string): string {
+  const weights = new Set(sets.map((x) => x.kg));
+  if (sets.every((x) => x.add === 0) && weights.size === 1) {
+    const kg = sets[0].kg;
+    const at = kg == null ? '' : ` (${fmtKg(kg)} kg)`;
+    return `Same weight${at}: aim for ${sets.map((x) => x.reps).join(', ')} ${unit}.`;
+  }
+  const one = (x: SetStep, i: number) => {
+    const label = `Set ${i + 1}: `;
+    if (x.kg == null) return `${label}aim for ${x.reps}`;
+    if (x.add === 0) return `${label}${fmtKg(x.kg)} kg, aim for ${x.reps}`;
+    const sign = x.add > 0 ? '+' : '−';
+    return `${label}${fmtKg(Math.max(0, x.kg + x.add))} kg (${sign}${fmtKg(Math.abs(x.add))})`;
+  };
+  return `${sets.map(one).join(' · ')}.`;
 }
 
 /** How this exercise progresses, for its "How to progress" tip. */
@@ -468,6 +555,12 @@ export function progressionTip(
     return 'Basic Beginner 3×5+: add 2.5 kg (squat, deadlift) or 1.25 kg (others) every session, double after 10+ reps on the last set; under 15 reps in total, drop 10%.';
   }
   const tip = KINDS[loadKind(exerciseId, name)].tip;
+  if (REST_PAUSE.test(reps.trim())) {
+    return `Rest-pause: one set, then mini-sets at the same weight. Add weight once every part reaches the top of its range (${reps}). ${tip}`;
+  }
+  if (parseSetTargets(reps)) {
+    return `Reverse pyramid (${reps}): heaviest set first, then about 10% lighter each set. Each set progresses on its own: once it reaches the top of its range, make that set heavier next time. ${tip}`;
+  }
   if (target?.unit === 'seconds') return `${tip} Here the range is in seconds: hold longer first.`;
   if (target?.unit === 'metres') return `${tip} Here the range is in metres: carry further first.`;
   return tip;

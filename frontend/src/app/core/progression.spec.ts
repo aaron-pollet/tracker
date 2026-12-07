@@ -5,6 +5,7 @@ import {
   KNOWN_KIND_IDS,
   loadKind,
   nextStep,
+  parseSetTargets,
   parseTarget,
   ProgressionInput,
   progressionTip,
@@ -191,5 +192,54 @@ describe('program rules', () => {
     expect(progressionTip('gzclp', 'pulldown', 'Lat pulldown', '15+')).toMatch(/^GZCLP T3/);
     expect(progressionTip('basic-beginner', 'bench', 'Bench', '5+')).toMatch(/^Basic Beginner/);
     expect(progressionTip('fullbody', 'plank', 'Plank', '30–60 s')).toMatch(/in seconds/);
+  });
+});
+
+describe('per-set targets (Warrior Shredding)', () => {
+  const t = (low: number, high: number) => ({ low, high, amrap: false, unit: 'reps' });
+
+  it('reads reverse pyramids and rest-pause, but not a single range', () => {
+    expect(parseSetTargets('5–6 / 6–7 / 7–8')).toEqual([t(5, 6), t(6, 7), t(7, 8)]);
+    expect(parseSetTargets('12–15 + 4–6 ×3')).toEqual([t(12, 15), t(4, 6), t(4, 6), t(4, 6)]);
+    expect(parseSetTargets('8–12')).toBeNull();
+    expect(parseSetTargets('8–10 / heavy')).toBeNull();
+  });
+
+  const rpt = { split: 'warrior-1', exerciseId: 'bbincline', name: 'Incline barbell bench press' };
+
+  it('moves each reverse-pyramid set on its own, heaviest first', () => {
+    expect(
+      advise({ ...rpt, reps: '5–6 / 6–7 / 7–8', session: sets([60, 6], [54, 6], [48, 8]) }),
+    ).toBe('Set 1: 62.5 kg (+2.5) · Set 2: 54 kg, aim for 7 · Set 3: 50.5 kg (+2.5).');
+    // Logged lightest first: still matched heaviest to set 1. Warm-ups don't count.
+    expect(
+      advise({
+        ...rpt,
+        reps: '5–6 / 6–7 / 7–8',
+        session: sets([20, 10, true], [48, 7], [54, 6], [60, 5]),
+      }),
+    ).toBe('Set 1: 60 kg, aim for 6 · Set 2: 54 kg, aim for 7 · Set 3: 48 kg, aim for 8.');
+  });
+
+  it('treats rest-pause as one set: all parts at the top, add weight', () => {
+    const raise = {
+      split: 'warrior-1',
+      exerciseId: 'lateralraise',
+      name: 'Lateral raises',
+      sets: 4,
+    };
+    const reps = '12–15 + 4–6 ×3';
+    expect(advise({ ...raise, reps, session: sets([8, 15], [8, 6], [8, 6], [8, 6]) })).toBe(
+      'Add 2 kg: 10 kg (or 9 kg).',
+    );
+    expect(advise({ ...raise, reps, session: sets([8, 15], [8, 6], [8, 6], [8, 4]) })).toBe(
+      'Same weight (8 kg): aim for 15, 6, 6, 6 reps.',
+    );
+    expect(progressionTip('warrior-1', 'lateralraise', 'Lateral raises', reps)).toMatch(
+      /^Rest-pause/,
+    );
+    expect(progressionTip('warrior-1', 'bbincline', 'Incline', '5–6 / 6–7 / 7–8')).toMatch(
+      /^Reverse pyramid/,
+    );
   });
 });
