@@ -16,6 +16,11 @@ spring:
       minimum-idle: 0
       maximum-pool-size: 3
       idle-timeout: 60000
+  servlet:
+    multipart:
+      # Progress photos are resized on the phone; PhotosService refuses anything over 2 MB.
+      max-file-size: 3MB
+      max-request-size: 3MB
   jpa:
     open-in-view: false
     hibernate:

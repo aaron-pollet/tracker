@@ -15,8 +15,9 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class DayService {
 
-    /** One day's log. */
-    public record Day(LocalDate date, BigDecimal weight, boolean tennis, List<Food> foods, Workout workout) {
+    /** One day's log. {@code measurements} (cm by body part) is null when the sender doesn't know them: keep what's stored. */
+    public record Day(LocalDate date, BigDecimal weight, boolean tennis, List<Food> foods, Workout workout,
+                      Map<String, BigDecimal> measurements) {
     }
 
     /** One food eaten; missing amounts count as zero. */
@@ -68,6 +69,9 @@ public class DayService {
         log.setUpdatedAt(Instant.now());
         replaceFoods(log, day.foods());
         replaceWorkout(log, day.workout());
+        if (day.measurements() != null) {
+            replaceMeasurements(log, day.measurements());
+        }
         return toDay(repo.save(log));
     }
 
@@ -88,6 +92,18 @@ public class DayService {
             log.getFoods().add(new FoodEntry(log, pos++, f.name().strip(),
                     orZero(f.kcal()), orZero(f.protein()), orZero(f.carbs()), orZero(f.fat())));
         }
+    }
+
+    /**
+     * Updates parts in place rather than clearing and re-adding: Hibernate inserts before it deletes, so a
+     * re-added part would break the (day, part) unique key.
+     */
+    private static void replaceMeasurements(DayLog log, Map<String, BigDecimal> measurements) {
+        log.getMeasurements().removeIf(m -> !measurements.containsKey(m.getPart()));
+        measurements.forEach((part, cm) -> log.getMeasurements().stream()
+                .filter(m -> m.getPart().equals(part))
+                .findFirst()
+                .ifPresentOrElse(m -> m.setCm(cm), () -> log.getMeasurements().add(new BodyMeasurement(log, part, cm))));
     }
 
     /** Empty sets (not warm-ups) are not stored: the set index keeps the others in place. A finish before the start is dropped. */
@@ -120,7 +136,9 @@ public class DayService {
                 .toList();
         Workout workout = d.getWorkoutType() == null ? null : new Workout(d.getWorkoutSplit(), d.getWorkoutType(),
                 setsByExercise(d.getSets()), d.getWorkoutStartedAt(), d.getWorkoutFinishedAt());
-        return new Day(d.getDate(), d.getWeight(), d.isTennis(), foods, workout);
+        Map<String, BigDecimal> measurements = new LinkedHashMap<>();
+        d.getMeasurements().forEach(m -> measurements.put(m.getPart(), m.getCm()));
+        return new Day(d.getDate(), d.getWeight(), d.isTennis(), foods, workout, measurements);
     }
 
     /** Rebuilds each exercise's list by set index; skipped sets come back as empty entries. */

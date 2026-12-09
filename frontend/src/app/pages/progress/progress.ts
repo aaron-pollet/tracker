@@ -5,13 +5,15 @@ import { GOAL_W, START, targetFor, WEEKS } from '../../core/plan';
 import { overall, weekRows } from '../../core/plan-progress';
 import { TrackerStore } from '../../core/tracker.store';
 import { ExerciseProgress } from './exercise-progress';
+import { MeasurementsCard } from './measurements-card';
+import { PhotosCard } from './photos-card';
 import { WeightChart } from './weight-chart';
 
 /** The Progress tab: weight against the plan overall, as a chart, and week by week. */
 @Component({
   selector: 'app-progress',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [WeightChart, ExerciseProgress],
+  imports: [WeightChart, ExerciseProgress, MeasurementsCard, PhotosCard],
   template: `
     @let o = overall();
     <section class="card">
@@ -50,6 +52,10 @@ import { WeightChart } from './weight-chart';
     </section>
 
     <app-exercise-progress />
+
+    <app-measurements-card />
+
+    <app-photos-card />
 
     <section class="card">
       <h2><span>By week</span></h2>

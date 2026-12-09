@@ -48,6 +48,10 @@ public class DayLog {
     @OrderBy("exerciseId, setIndex")
     private List<WorkoutSet> sets = new ArrayList<>();
 
+    @OneToMany(mappedBy = "day", cascade = CascadeType.ALL, orphanRemoval = true)
+    @OrderBy("part")
+    private List<BodyMeasurement> measurements = new ArrayList<>();
+
     protected DayLog() {
     }
 
@@ -72,4 +76,5 @@ public class DayLog {
     public void setUpdatedAt(Instant updatedAt) { this.updatedAt = updatedAt; }
     public List<FoodEntry> getFoods() { return foods; }
     public List<WorkoutSet> getSets() { return sets; }
+    public List<BodyMeasurement> getMeasurements() { return measurements; }
 }

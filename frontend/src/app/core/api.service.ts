@@ -1,6 +1,7 @@
 import { HttpClient, HttpInterceptorFn } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
+import type { PhotoInfo, Pose } from './body';
 import type { BuiltKind, CustomWorkout } from './custom-workouts';
 import { Day } from './day.model';
 import type { ExtraExercise } from './exercises';
@@ -52,6 +53,30 @@ export class ApiService {
   /** Replaces that whole list on the server. */
   putBuilt(kind: BuiltKind, workouts: CustomWorkouts): Observable<CustomWorkouts> {
     return this.http.put<CustomWorkouts>(this.url(BUILT_PATH[kind]), workouts);
+  }
+
+  /** Your progress photos (details only), newest first. */
+  listPhotos(): Observable<PhotoInfo[]> {
+    return this.http.get<PhotoInfo[]>(this.url('/api/photos'));
+  }
+
+  /** One photo's image. */
+  photo(id: string): Observable<Blob> {
+    return this.http.get(this.url(`/api/photos/${encodeURIComponent(id)}`), {
+      responseType: 'blob',
+    });
+  }
+
+  addPhoto(image: Blob, date: string, pose: Pose): Observable<PhotoInfo> {
+    const form = new FormData();
+    form.append('file', image, 'photo.jpg');
+    form.append('date', date);
+    form.append('pose', pose);
+    return this.http.post<PhotoInfo>(this.url('/api/photos'), form);
+  }
+
+  deletePhoto(id: string): Observable<void> {
+    return this.http.delete<void>(this.url(`/api/photos/${encodeURIComponent(id)}`));
   }
 
   /** Replaces all notes on the server. */

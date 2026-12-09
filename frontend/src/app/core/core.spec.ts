@@ -283,6 +283,7 @@ describe('normalizeDay', () => {
         startedAt: null,
         finishedAt: null,
       },
+      measurements: {},
     });
   });
 

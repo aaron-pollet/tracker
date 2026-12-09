@@ -28,12 +28,32 @@ export interface Workout {
   finishedAt?: string | null;
 }
 
+/** Body parts you can measure, in the order the form shows them. */
+export const BODY_PARTS = [
+  { id: 'waist', label: 'Waist', how: 'at the navel, relaxed' },
+  { id: 'chest', label: 'Chest', how: 'at the nipples' },
+  { id: 'hips', label: 'Hips', how: 'widest point' },
+  { id: 'arm', label: 'Arm', how: 'flexed, widest point' },
+  { id: 'thigh', label: 'Thigh', how: 'widest point' },
+  { id: 'neck', label: 'Neck', how: 'below the Adam’s apple' },
+] as const;
+
+export type BodyPart = (typeof BODY_PARTS)[number]['id'];
+
+/** Body measurements in cm; a part not measured that day is absent. */
+export type Measurements = Partial<Record<BodyPart, number>>;
+
+/** Measurements (cm) outside this range are typos. Mirrors the API's limits. */
+export const MEASURE_MIN = 10;
+export const MEASURE_MAX = 300;
+
 export interface Day {
   date: string;
   weight: number | null;
   tennis: boolean;
   foods: Food[];
   workout: Workout | null;
+  measurements: Measurements;
 }
 
 export type Days = Record<string, Day>;
@@ -45,6 +65,7 @@ export const emptyDay = (date: string): Day => ({
   tennis: false,
   foods: [],
   workout: null,
+  measurements: {},
 });
 
 /** Name used for a food logged without one. */
@@ -125,6 +146,21 @@ function toWorkout(raw: unknown): Workout | null {
   };
 }
 
+/** A measurement rounded to 0.1 cm, or null when it's out of range. */
+export const toCm = (cm: number | null): number | null =>
+  cm != null && cm >= MEASURE_MIN && cm <= MEASURE_MAX ? Math.round(cm * 10) / 10 : null;
+
+/** Known body parts with plausible sizes; anything else is dropped. */
+function toMeasurements(raw: unknown): Measurements {
+  const m = loose(raw);
+  const out: Measurements = {};
+  for (const { id } of BODY_PARTS) {
+    const cm = toCm(toNumber(m[id]));
+    if (cm !== null) out[id] = cm;
+  }
+  return out;
+}
+
 /** Coerces anything day-shaped (server response, localStorage, imported file) into a valid Day. */
 export function normalizeDay(raw: unknown, date?: string): Day | null {
   if (!raw || typeof raw !== 'object') return null;
@@ -137,9 +173,15 @@ export function normalizeDay(raw: unknown, date?: string): Day | null {
     tennis: !!r['tennis'],
     foods: Array.isArray(r['foods']) ? r['foods'].map(toFood) : [],
     workout: toWorkout(r['workout']),
+    measurements: toMeasurements(r['measurements']),
   };
 }
 
 /** Whether anything was logged on the day. */
 export const hasData = (d: Day | undefined) =>
-  !!d && (d.weight != null || d.foods.length > 0 || d.workout != null || d.tennis);
+  !!d &&
+  (d.weight != null ||
+    d.foods.length > 0 ||
+    d.workout != null ||
+    d.tennis ||
+    Object.keys(d.measurements).length > 0);
