@@ -5,12 +5,14 @@ import { parseDecimal } from '../../core/numbers';
 import { fmtKg } from '../../core/progression';
 import { platesText } from '../../core/warmup';
 import { addWarmups, enterSet, SetEdit, toggleWarmup } from '../../core/workout-session';
+import { ExerciseHistory } from '../../shared/exercise-history';
 import { ExerciseRow } from './exercise-row';
 
 /** One exercise: swap picker, note, last time's sets, what to lift and today's set inputs. Presentational only. */
 @Component({
   selector: 'app-exercise-card',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [ExerciseHistory],
   host: { class: 'ex', '[class.ex-extra]': 'row().extra' },
   template: `
     @let s = row();
@@ -87,6 +89,9 @@ import { ExerciseRow } from './exercise-row';
         <b>{{ a.when === 'next' ? 'Next time' : 'Today' }}:</b> {{ a.text }}
       </p>
     }
+    @if (s.record !== null) {
+      <p class="record" role="status">🏆 <b>New record!</b> {{ s.record }}</p>
+    }
     <div class="sets">
       <span class="hd">set</span><span class="hd">kg</span><span class="hd">reps</span>
       @for (r of s.rows; track r.index) {
@@ -148,6 +153,14 @@ import { ExerciseRow } from './exercise-row';
       >
         Warm-up
       </button>
+      <button
+        class="btn ghost small"
+        type="button"
+        [attr.aria-expanded]="showHistory()"
+        (click)="showHistory.set(!showHistory())"
+      >
+        History
+      </button>
     </div>
     @if (showWarmup()) {
       @let w = s.warmup;
@@ -186,6 +199,9 @@ import { ExerciseRow } from './exercise-row';
     @if (showTip()) {
       <p class="tip">{{ s.tip }} Tap a set number to mark it as a warm-up: warm-ups don't count.</p>
     }
+    @if (showHistory()) {
+      <app-exercise-history class="ex-hist" [exerciseId]="s.opt.id" [name]="s.opt.name" />
+    }
   `,
 })
 export class ExerciseCard {
@@ -197,6 +213,8 @@ export class ExerciseCard {
   readonly addSet = output<void>();
   /** A change to this exercise's sets: a value typed, a warm-up marked or warm-ups added. */
   readonly edit = output<SetEdit>();
+  /** A set's reps were entered: that set is done (its index). */
+  readonly setDone = output<number>();
   readonly note = output<string>();
   readonly remove = output<void>();
 
@@ -207,10 +225,12 @@ export class ExerciseCard {
   protected readonly showWarmup = signal(false);
   protected readonly kg = fmtKg;
   protected readonly plates = platesText;
+  protected readonly showHistory = signal(false);
 
   protected enter(index: number, field: 'kg' | 'reps', e: Event) {
     const value = parseDecimal((e.target as HTMLInputElement).value);
     this.edit.emit((d, at) => enterSet(d, at, index, field, value));
+    if (field === 'reps' && value !== null) this.setDone.emit(index);
   }
 
   /** Toggles a set between warm-up and working set. */

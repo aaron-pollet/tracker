@@ -8,7 +8,9 @@ import {
 } from '../../core/day-math';
 import { Days, MAX_SETS, SetEntry } from '../../core/day.model';
 import { ExtraExercise, extraSlotId, noteKey, slotChoices } from '../../core/exercises';
+import { recordOn } from '../../core/exercise-history';
 import { adviceText, nextStep, progressionTip, ProgressionInput } from '../../core/progression';
+import { restSeconds } from '../../core/rest';
 import { ExerciseOption, Slot, WorkoutDef } from '../../core/splits';
 import { warmupPlan, WarmupPlan } from '../../core/warmup';
 import type { SetTarget } from '../../core/workout-session';
@@ -63,6 +65,10 @@ export interface ExerciseRow {
   tip: string;
   /** Warm-up sets for today's working weight, or null until there is one. */
   warmup: WarmupPlan | null;
+  /** A personal record set on this day, in words, or null. */
+  record: string | null;
+  /** Seconds to rest after a working set. */
+  rest: number;
 }
 
 /** The program's options for a slot, and similar exercises to swap in. */
@@ -131,6 +137,8 @@ function buildRow(
     advice: advice(ctx.split, opt, mine, last, before),
     tip: progressionTip(ctx.split, opt.id, opt.name, opt.reps),
     warmup: warmupPlan(opt, mine, last?.sets ?? null),
+    record: recordOn(ctx.days, ctx.date, opt.id),
+    rest: restSeconds(opt.id, opt.name, opt.tip),
   };
 }
 

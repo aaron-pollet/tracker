@@ -3,6 +3,8 @@ import { filled, suggestWorkout, workoutDone } from '../../core/day-math';
 import { workoutKey } from '../../core/exercises';
 import { CUSTOM_SPLIT, isBuiltSplit } from '../../core/custom-workouts';
 import { chooseWorkout, WorkoutChoice } from '../../core/workout-choice';
+import { WARMUP_REST_S } from '../../core/rest';
+import { RestTimer } from '../../core/rest-timer.service';
 import { TrackerStore } from '../../core/tracker.store';
 import { clearWorkout, isWorkout, removeExerciseSets, SetEdit } from '../../core/workout-session';
 import { AddExercise } from '../../shared/add-exercise';
@@ -57,6 +59,7 @@ const perScreen = <T>(source: () => string, initial: () => T) =>
             (swap)="swap(r.slot.id, $event)"
             (addSet)="addSet(r.slot.id)"
             (edit)="edit(r, $event)"
+            (setDone)="rested(r, $event)"
             (note)="store.setNote(r.noteKey, $event)"
           />
         }
@@ -79,6 +82,7 @@ const perScreen = <T>(source: () => string, initial: () => T) =>
           [badge]="isBuilt() ? null : 'Extra'"
           (addSet)="addSet(r.slot.id)"
           (edit)="edit(r, $event)"
+          (setDone)="rested(r, $event)"
           (note)="store.setNote(r.noteKey, $event)"
           (remove)="removeExtra(r)"
         />
@@ -102,6 +106,7 @@ const perScreen = <T>(source: () => string, initial: () => T) =>
 })
 export class Train {
   protected readonly store = inject(TrackerStore);
+  private readonly rest = inject(RestTimer);
   private readonly day = this.store.curDay;
 
   protected readonly free = CUSTOM_SPLIT;
@@ -202,6 +207,11 @@ export class Train {
   protected edit(r: ExerciseRow, change: SetEdit) {
     const at = setTargetOf(r, this.split().id, this.workout().id);
     this.store.update(this.store.cur(), (d) => change(d, at));
+  }
+
+  /** A set is done: rest (briefly after a warm-up set). */
+  protected rested(r: ExerciseRow, index: number) {
+    this.rest.start(r.mine[index]?.warmup ? WARMUP_REST_S : r.rest, r.opt.name);
   }
 
   protected removeExtra(r: ExerciseRow) {
