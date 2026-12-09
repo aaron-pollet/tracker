@@ -55,3 +55,9 @@ export const addMonths = (s: string, n: number) => {
   d.setMonth(d.getMonth() + n, 1);
   return toStr(d);
 };
+
+/** The Monday of the week `s` is in. */
+export const startOfWeek = (s: string) => addDays(s, -((fromStr(s).getDay() + 6) % 7));
+
+/** The first day of the month `s` is in. */
+export const startOfMonth = (s: string) => `${s.slice(0, 7)}-01`;

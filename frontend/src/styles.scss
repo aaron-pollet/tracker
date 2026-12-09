@@ -1209,3 +1209,250 @@ label.check {
   gap: 8px;
   font-size: 14px;
 }
+
+/* ---------- warm-up and plates ---------- */
+.warmup {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  margin-top: 8px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--accent-soft);
+  font-size: 13px;
+}
+.warmup ul {
+  margin: 0;
+  padding-left: 18px;
+}
+
+/* ---------- records and exercise history ---------- */
+.record {
+  font-size: 13px;
+  margin: 0 0 8px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  border-left: 3px solid var(--good);
+  background: color-mix(in srgb, var(--good) 12%, transparent);
+}
+.ex-hist {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+}
+.chart .hit {
+  cursor: pointer;
+}
+.chart-read {
+  margin: 0;
+  min-height: 1.4em;
+}
+.hist-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  font-size: 13px;
+}
+.hist-list li {
+  display: flex;
+  gap: 8px;
+  padding: 3px 0;
+}
+.hist-list b {
+  min-width: 52px;
+}
+.summary {
+  margin-top: 10px;
+}
+.summary ul {
+  margin: 6px 0 0;
+  padding-left: 18px;
+  font-size: 13px;
+}
+.ex-progress .ex-hist {
+  border-top: 0;
+  padding-top: 0;
+}
+
+/* ---------- body: measurements and photos ---------- */
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.body-card,
+.photos-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.body-card h2,
+.photos-card h2 {
+  margin-bottom: 0;
+}
+.measure-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.measure {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.measure small {
+  display: block;
+  font-size: 11px;
+}
+.measure .change {
+  min-height: 1.2em;
+}
+.photos-card label.btn {
+  position: relative;
+  align-self: flex-start;
+}
+.photos-card label.btn.disabled {
+  opacity: 0.6;
+}
+.compare {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.compare figure,
+.photo-view {
+  margin: 0;
+}
+.compare img,
+.photo-view img {
+  width: 100%;
+  border-radius: 10px;
+  background: var(--bg);
+  aspect-ratio: 3 / 4;
+  object-fit: cover;
+}
+.photo-view img {
+  aspect-ratio: auto;
+  max-height: 70vh;
+  object-fit: contain;
+}
+.photo-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+.thumb {
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  overflow: hidden;
+  background: var(--bg);
+  color: var(--muted);
+  font-size: 11px;
+}
+.thumb img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 3 / 4;
+  object-fit: cover;
+}
+.thumb span {
+  display: block;
+  padding: 2px 0;
+}
+
+/* ---------- deload hint ---------- */
+.deload {
+  border-color: var(--warn);
+}
+.deload .note {
+  margin: 8px 0;
+}
+
+/* ---------- trends and check-in ---------- */
+.trends {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.trends h2 {
+  margin-bottom: 0;
+}
+.stat small {
+  display: block;
+}
+.advice-list {
+  margin: 8px 0 0;
+  padding: 8px 10px 8px 26px;
+  border-radius: 8px;
+  border-left: 3px solid var(--good);
+  background: var(--accent-soft);
+  font-size: 13px;
+}
+.advice-list.warn {
+  border-left-color: var(--warn);
+}
+.advice-list.bad {
+  border-left-color: var(--clay);
+}
+.checkin-link {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  color: inherit;
+  text-decoration: none;
+  border-color: var(--accent);
+}
+
+/* ---------- rest timer (above the tab bar) ---------- */
+.rest-bar {
+  position: relative;
+  overflow: hidden;
+  max-width: 560px;
+  margin: 8px auto 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--bg);
+}
+.rest-bar > :not(.rest-fill) {
+  position: relative;
+}
+.rest-bar .num {
+  font-size: 18px;
+  color: var(--accent);
+}
+.rest-fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: var(--accent);
+  opacity: 0.12;
+  transition: width 0.25s linear;
+}
+.rest-bar.over {
+  border-color: var(--accent);
+}
+.rest-bar.over .rest-fill {
+  opacity: 0.2;
+}
+app-shell:has(.rest-bar) main {
+  padding-bottom: calc(160px + env(safe-area-inset-bottom, 0px));
+}
+
+/* ---------- new version banner ---------- */
+.update-banner {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  border-color: var(--accent);
+}

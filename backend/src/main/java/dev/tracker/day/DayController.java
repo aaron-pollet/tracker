@@ -64,7 +64,7 @@ public class DayController {
         DayService.Workout w = d.workout();
         DayDto.Workout workout = w == null ? null : new DayDto.Workout(w.split(), w.type(),
                 mapSets(w.sets(), s -> new DayDto.SetEntry(s.kg(), s.reps(), s.warmup())), w.startedAt(), w.finishedAt());
-        return new DayDto(d.date(), d.weight(), d.tennis(), foods, workout);
+        return new DayDto(d.date(), d.weight(), d.tennis(), foods, workout, d.measurements());
     }
 
     private static DayService.Day fromDto(DayDto d) {
@@ -76,7 +76,7 @@ public class DayController {
                 mapSets(w.sets(), s -> s == null ? null
                         : new DayService.SetEntry(s.kg(), s.reps(), Boolean.TRUE.equals(s.warmup()))),
                 w.startedAt(), w.finishedAt());
-        return new DayService.Day(d.date(), d.weight(), d.tennis(), foods, workout);
+        return new DayService.Day(d.date(), d.weight(), d.tennis(), foods, workout, d.measurements());
     }
 
     /** Maps every set, keeping exercise order and set positions (Stream.toList keeps nulls). */
