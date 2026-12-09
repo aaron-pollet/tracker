@@ -65,6 +65,12 @@ Every exercise card says what to lift: before you log, **Today** (from last time
 - **History** on each card (and **Strength** on the Progress tab, for any exercise you've logged) charts an exercise over 1M / 3M / 6M / 1Y / All: estimated max (Epley), heaviest set, volume (kg × reps) or best set (reps, the only one for body-weight work), with the last 5 sessions listed. Tap a point to read it. Charts are drawn by `shared/line-chart.ts` from geometry built in `core/chart.ts`.
 - **Personal records**: a 🏆 line on the card when today beats every earlier session: a heavier weight, a higher estimated max, more reps at a weight than ever at that weight or more, or (body weight) more reps. After **Finish workout** the timer card sums up the session: working sets, kg moved and the records. Rules in `core/exercise-history.ts`.
 
+## Trends and weekly check-in
+
+- **Trends** (Progress tab) charts weight, calories, protein, training volume or workouts **daily, weekly or monthly** over 1M / 3M / 6M / 1Y / All. Weekly and monthly values average (weight, kcal, protein) or add up (volume, workouts); calories show the plan's current target and protein the 145 g minimum as a dashed line.
+- **Weight trend**: daily weight shows the weigh-ins as dots and a smoothed trend line (exponential average, 10% per day, so a single salty day barely moves it; a weigh-in after a gap counts for the days it stands for), next to the plan. Rules in `core/trends.ts`.
+- **Weekly check-in** (top of Progress, and a link on the Today tab on Sundays): the last 7 days' trend and change against the plan's, kcal and protein per day, weigh-ins, workouts and tennis, and what to change, following the plan's "off track" rules: too few weigh-ins, losing over 1.2 kg/week after week 2 (eat 150–200 kcal more), behind plan two weeks running (check tracking, add steps or eat 100–150 kcal less), over the kcal target, or protein under the minimum. Rules in `core/check-in.ts`.
+
 ## Log (agenda)
 
 The **Log** tab shows a month calendar with a dot per day for a workout, food, a weigh-in and tennis, plus a month summary. Tap a day to see what you logged (weight, kcal and macros against the target, the workout with every exercise's sets); **Open this day** jumps to it on the other tabs to edit.

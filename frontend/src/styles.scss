@@ -1221,3 +1221,38 @@ textarea.note-in {
   border-top: 0;
   padding-top: 0;
 }
+
+/* ---------- trends and check-in ---------- */
+.trends {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.trends h2 {
+  margin-bottom: 0;
+}
+.stat small {
+  display: block;
+}
+.advice-list {
+  margin: 8px 0 0;
+  padding: 8px 10px 8px 26px;
+  border-radius: 8px;
+  border-left: 3px solid var(--good);
+  background: var(--accent-soft);
+  font-size: 13px;
+}
+.advice-list.warn {
+  border-left-color: var(--warn);
+}
+.advice-list.bad {
+  border-left-color: var(--clay);
+}
+.checkin-link {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  color: inherit;
+  text-decoration: none;
+  border-color: var(--accent);
+}
