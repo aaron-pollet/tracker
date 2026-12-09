@@ -68,5 +68,37 @@ export function removeKeys(...keys: string[]) {
   }
 }
 
+let audio: AudioContext | null = null;
+
+/** Readies sound for later; browsers only allow it after a tap or key press, so call it from one. */
+export function unlockSound() {
+  try {
+    audio ??= new AudioContext();
+    void audio.resume();
+  } catch {
+    /* no Web Audio: the chime stays silent */
+  }
+}
+
+/** Two short beeps and a buzz (where the phone allows it): time's up. */
+export function chime() {
+  try {
+    navigator.vibrate?.([200, 100, 200]);
+  } catch {
+    /* vibration blocked */
+  }
+  if (!audio) return;
+  for (const at of [0, 0.25]) {
+    const osc = audio.createOscillator();
+    const gain = audio.createGain();
+    osc.frequency.value = 880;
+    gain.gain.setValueAtTime(0.25, audio.currentTime + at);
+    gain.gain.exponentialRampToValueAtTime(0.001, audio.currentTime + at + 0.18);
+    osc.connect(gain).connect(audio.destination);
+    osc.start(audio.currentTime + at);
+    osc.stop(audio.currentTime + at + 0.2);
+  }
+}
+
 /** Running on this machine (ng serve), where the app talks to the local backend. */
 export const isLocalHost = () => ['localhost', '127.0.0.1'].includes(location.hostname);

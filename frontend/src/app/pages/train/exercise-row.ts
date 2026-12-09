@@ -10,7 +10,10 @@ import { Days, MAX_SETS, SetEntry } from '../../core/day.model';
 import { ExtraExercise, extraSlotId, noteKey, slotChoices } from '../../core/exercises';
 import { recordOn } from '../../core/exercise-history';
 import { adviceText, nextStep, progressionTip, ProgressionInput } from '../../core/progression';
+import { restSeconds } from '../../core/rest';
 import { ExerciseOption, Slot, WorkoutDef } from '../../core/splits';
+import { warmupPlan, WarmupPlan } from '../../core/warmup';
+import type { SetTarget } from '../../core/workout-session';
 
 /** What every row of one workout on one day shares. */
 export interface RowContext {
@@ -60,8 +63,12 @@ export interface ExerciseRow {
   advice: RowAdvice | null;
   /** How this exercise progresses. */
   tip: string;
+  /** Warm-up sets for today's working weight, or null until there is one. */
+  warmup: WarmupPlan | null;
   /** A personal record set on this day, in words, or null. */
   record: string | null;
+  /** Seconds to rest after a working set. */
+  rest: number;
 }
 
 /** The program's options for a slot, and similar exercises to swap in. */
@@ -129,7 +136,9 @@ function buildRow(
     rows: setRows(mine, last, opt.sets + (ctx.addedRows[slot.id] ?? 0)),
     advice: advice(ctx.split, opt, mine, last, before),
     tip: progressionTip(ctx.split, opt.id, opt.name, opt.reps),
+    warmup: warmupPlan(opt, mine, last?.sets ?? null),
     record: recordOn(ctx.days, ctx.date, opt.id),
+    rest: restSeconds(opt.id, opt.name, opt.tip),
   };
 }
 
@@ -184,3 +193,11 @@ function advice(
 
 /** Every exercise id a row's slot can log (its program options and swaps). */
 export const slotChoiceIds = (r: ExerciseRow) => [...r.program, ...r.similar].map((o) => o.id);
+
+/** Where this row's sets are logged, in the given workout of the given split. */
+export const setTargetOf = (r: ExerciseRow, split: string, type: string): SetTarget => ({
+  split,
+  type,
+  slotChoices: slotChoiceIds(r),
+  exerciseId: r.opt.id,
+});
