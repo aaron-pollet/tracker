@@ -9,7 +9,9 @@ import {
   output,
   signal,
 } from '@angular/core';
-import { workoutDone } from '../../core/day-math';
+import { r0, workoutDone } from '../../core/day-math';
+import { workoutSummary } from '../../core/exercise-history';
+import { exerciseName } from '../../core/exercises';
 import { Split, WorkoutDef } from '../../core/splits';
 import { TrackerStore } from '../../core/tracker.store';
 import {
@@ -54,6 +56,24 @@ import {
           </span>
           <button class="btn ghost small" type="button" (click)="resume()">Resume</button>
         </div>
+        @let sum = summary();
+        @if (sum.sets) {
+          <div class="summary">
+            <span class="note">
+              {{ sum.sets }} working sets · {{ r0(sum.volume) }} kg moved ·
+              {{ sum.records.length }} record{{ sum.records.length === 1 ? '' : 's' }}
+            </span>
+            @if (sum.records.length) {
+              <ul>
+                @for (r of sum.records; track r.name) {
+                  <li>
+                    🏆 <b>{{ r.name }}</b>: {{ r.text }}
+                  </li>
+                }
+              </ul>
+            }
+          </div>
+        }
       }
     }
     @let seconds = askCancel();
@@ -97,6 +117,13 @@ export class WorkoutTimer {
   );
   protected readonly timer = computed(() => workoutTimer(this.session(), this.now()));
   protected readonly logged = computed(() => workoutDone(this.store.curDay()));
+  protected readonly r0 = r0;
+
+  /** The finished workout in numbers: sets, kg moved and personal records. */
+  protected readonly summary = computed(() => {
+    const extras = this.store.extras();
+    return workoutSummary(this.store.days(), this.store.cur(), (id) => exerciseName(id, extras));
+  });
 
   /** Seconds since the start, while asking whether to cancel; reset when the day or workout changes. */
   protected readonly askCancel = linkedSignal<string, number | null>({

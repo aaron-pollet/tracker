@@ -67,6 +67,39 @@ class DayApiTests {
     }
 
     @Test
+    void storesMeasurementsAndKeepsThemWhenAnOlderAppLeavesThemOut() throws Exception {
+        String with = """
+                {"date":"2026-12-20","weight":100.0,"tennis":false,"foods":[],"workout":null,
+                 "measurements":{"waist":98.5,"arm":38}}""";
+        mvc.perform(authed(put("/api/days/2026-12-20")).contentType(MediaType.APPLICATION_JSON).content(with))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.measurements.waist").value(98.5))
+                .andExpect(jsonPath("$.measurements.arm").value(38.0));
+
+        // Re-sending a part updates it; leaving one out of the map removes it.
+        String changed = with.replace("\"waist\":98.5,\"arm\":38", "\"waist\":97.0");
+        mvc.perform(authed(put("/api/days/2026-12-20")).contentType(MediaType.APPLICATION_JSON).content(changed))
+                .andExpect(jsonPath("$.measurements.waist").value(97.0))
+                .andExpect(jsonPath("$.measurements.arm").doesNotExist());
+
+        // An app that doesn't know about measurements doesn't wipe them.
+        mvc.perform(authed(put("/api/days/2026-12-20")).contentType(MediaType.APPLICATION_JSON)
+                        .content(day("2026-12-20", "", "null")))
+                .andExpect(jsonPath("$.measurements.waist").value(97.0));
+    }
+
+    @Test
+    void rejectsUnknownBodyPartsAndImplausibleSizes() throws Exception {
+        for (String m : new String[] {"{\"tail\":20}", "{\"waist\":5}"}) {
+            String body = """
+                    {"date":"2026-12-21","weight":null,"tennis":false,"foods":[],"workout":null,"measurements":%s}
+                    """.formatted(m);
+            mvc.perform(authed(put("/api/days/2026-12-21")).contentType(MediaType.APPLICATION_JSON).content(body))
+                    .andExpect(status().isBadRequest());
+        }
+    }
+
+    @Test
     void keepsWarmUpSetsEvenBeforeTheyAreFilledIn() throws Exception {
         String body = day("2026-12-08", "",
                 """

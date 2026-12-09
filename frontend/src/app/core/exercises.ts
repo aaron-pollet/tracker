@@ -1,5 +1,5 @@
 import { MAX_SETS } from './day.model';
-import type { ExerciseOption, Slot, WorkoutDef } from './splits';
+import { SPLITS, type ExerciseOption, type Slot, type WorkoutDef } from './splits';
 
 /**
  * Similar-exercise groups, used to swap an exercise when the gym doesn't have the equipment.
@@ -249,6 +249,27 @@ for (const { items } of GROUPS) {
     const others = items.map(([o]) => o).filter((o) => o !== id);
     SIMILAR[id] = [...new Set([...(SIMILAR[id] ?? []), ...others])];
   }
+}
+
+/** Names of the programs' own exercises that aren't in the catalog (e.g. "Squat (T2)"). */
+const PROGRAM_NAMES: Record<string, string> = Object.fromEntries(
+  SPLITS.flatMap((s) =>
+    s.workouts.flatMap((w) =>
+      w.blocks.flat().flatMap((slot) => slot.options.map((o) => [o.id, o.name])),
+    ),
+  ),
+);
+
+/** An exercise's name: the catalog's, else a program's, else the one you gave it when adding it. */
+export function exerciseName(id: string, extras: Record<string, ExtraExercise[]>): string {
+  return (
+    EXERCISE_NAMES[id] ??
+    PROGRAM_NAMES[id] ??
+    Object.values(extras)
+      .flat()
+      .find((x) => x.id === id)?.name ??
+    id
+  );
 }
 
 /** The catalog by muscle group, for picking an extra exercise. */

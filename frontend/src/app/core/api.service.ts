@@ -1,9 +1,11 @@
 import { HttpClient, HttpInterceptorFn } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
+import type { PhotoInfo, Pose } from './body';
 import type { BuiltKind, CustomWorkout } from './custom-workouts';
 import { Day } from './day.model';
 import type { ExtraExercise } from './exercises';
+import type { SavedMeal } from './meals';
 import type { Reminders } from './reminders';
 import { SettingsService } from './settings.service';
 
@@ -82,6 +84,39 @@ export class ApiService {
     return this.http.put<Reminders>(this.url('/api/reminders'), r);
   }
 
+  getMeals(): Observable<Meals> {
+    return this.http.get<Meals>(this.url('/api/meals'));
+  }
+
+  /** Replaces all saved meals on the server. */
+  putMeals(meals: Meals): Observable<Meals> {
+    return this.http.put<Meals>(this.url('/api/meals'), meals);
+  }
+
+  /** Your progress photos (details only), newest first. */
+  listPhotos(): Observable<PhotoInfo[]> {
+    return this.http.get<PhotoInfo[]>(this.url('/api/photos'));
+  }
+
+  /** One photo's image. */
+  photo(id: string): Observable<Blob> {
+    return this.http.get(this.url(`/api/photos/${encodeURIComponent(id)}`), {
+      responseType: 'blob',
+    });
+  }
+
+  addPhoto(image: Blob, date: string, pose: Pose): Observable<PhotoInfo> {
+    const form = new FormData();
+    form.append('file', image, 'photo.jpg');
+    form.append('date', date);
+    form.append('pose', pose);
+    return this.http.post<PhotoInfo>(this.url('/api/photos'), form);
+  }
+
+  deletePhoto(id: string): Observable<void> {
+    return this.http.delete<void>(this.url(`/api/photos/${encodeURIComponent(id)}`));
+  }
+
   /** Replaces all notes on the server. */
   putNotes(notes: Notes): Observable<Notes> {
     return this.http.put<Notes>(this.url('/api/notes'), notes);
@@ -101,6 +136,11 @@ export interface Notes {
 /** Exercises added to a split's workout, keyed "split/workout"; mirrors the backend's ExtrasDto. */
 export interface Extras {
   extras: Record<string, ExtraExercise[]>;
+}
+
+/** Your saved meals; mirrors the backend's MealsDto. */
+export interface Meals {
+  meals: SavedMeal[];
 }
 
 /** Where each list of workouts you built lives. */

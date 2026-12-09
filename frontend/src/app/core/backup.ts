@@ -1,6 +1,7 @@
 import { cleanCustomWorkouts, CustomWorkout, isActiveSplitId } from './custom-workouts';
 import { Day, Days, normalizeDay } from './day.model';
 import { cleanExtras, cleanNotes, ExtraExercise } from './exercises';
+import { cleanMeals, SavedMeal } from './meals';
 
 /** Everything in a backup file. */
 export interface Backup {
@@ -10,6 +11,7 @@ export interface Backup {
   customWorkouts: CustomWorkout[];
   /** The days of your own split. */
   splitDays: CustomWorkout[];
+  meals: SavedMeal[];
   days: Day[];
 }
 
@@ -35,6 +37,7 @@ export function parseBackup(raw: unknown): Backup {
     extras: cleanExtras(meta['extras']),
     customWorkouts: cleanCustomWorkouts(meta['customWorkouts']),
     splitDays: cleanCustomWorkouts(meta['splitDays']),
+    meals: cleanMeals(meta['meals']),
     days: rawDays(raw)
       .map((v) => normalizeDay(v))
       .filter((d): d is Day => !!d),

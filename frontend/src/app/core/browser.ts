@@ -11,6 +11,9 @@ export const STORAGE = {
   extras: 'tracker-extras-v1',
   customWorkouts: 'tracker-custom-workouts-v1',
   splitDays: 'tracker-split-days-v1',
+  meals: 'tracker-meals-v1',
+  /** When the deload hint was last put away (a date). */
+  deloadDismissed: 'tracker-deload-dismissed-v1',
   auth: 'tracker-auth-v1',
   settings: 'tracker-settings-v1',
   /** Also read by the pre-paint script in index.html. */
@@ -26,6 +29,8 @@ export const LOG_KEYS = [
   STORAGE.extras,
   STORAGE.customWorkouts,
   STORAGE.splitDays,
+  STORAGE.meals,
+  STORAGE.deloadDismissed,
 ];
 
 /** The stored JSON value, or `fallback` when it's missing, unreadable or storage is blocked. */
@@ -65,6 +70,38 @@ export function removeKeys(...keys: string[]) {
     keys.forEach((k) => localStorage.removeItem(k));
   } catch {
     /* storage blocked: nothing was stored either */
+  }
+}
+
+let audio: AudioContext | null = null;
+
+/** Readies sound for later; browsers only allow it after a tap or key press, so call it from one. */
+export function unlockSound() {
+  try {
+    audio ??= new AudioContext();
+    void audio.resume();
+  } catch {
+    /* no Web Audio: the chime stays silent */
+  }
+}
+
+/** Two short beeps and a buzz (where the phone allows it): time's up. */
+export function chime() {
+  try {
+    navigator.vibrate?.([200, 100, 200]);
+  } catch {
+    /* vibration blocked */
+  }
+  if (!audio) return;
+  for (const at of [0, 0.25]) {
+    const osc = audio.createOscillator();
+    const gain = audio.createGain();
+    osc.frequency.value = 880;
+    gain.gain.setValueAtTime(0.25, audio.currentTime + at);
+    gain.gain.exponentialRampToValueAtTime(0.001, audio.currentTime + at + 0.18);
+    osc.connect(gain).connect(audio.destination);
+    osc.start(audio.currentTime + at);
+    osc.stop(audio.currentTime + at + 0.2);
   }
 }
 
