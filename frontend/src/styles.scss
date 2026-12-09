@@ -1239,6 +1239,14 @@ textarea.note-in {
   padding-top: 0;
 }
 
+/* ---------- deload hint ---------- */
+.deload {
+  border-color: var(--warn);
+}
+.deload .note {
+  margin: 8px 0;
+}
+
 /* ---------- trends and check-in ---------- */
 .trends {
   display: flex;

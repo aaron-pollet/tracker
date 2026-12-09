@@ -8,6 +8,7 @@ import { RestTimer } from '../../core/rest-timer.service';
 import { TrackerStore } from '../../core/tracker.store';
 import { clearWorkout, isWorkout, removeExerciseSets, SetEdit } from '../../core/workout-session';
 import { AddExercise } from '../../shared/add-exercise';
+import { DeloadHint } from './deload-hint';
 import { ExerciseCard } from './exercise-card';
 import { ExerciseRow, extraRow, programRows, RowContext, setTargetOf } from './exercise-row';
 import { MyWorkouts } from './my-workouts';
@@ -22,7 +23,7 @@ const perScreen = <T>(source: () => string, initial: () => T) =>
 @Component({
   selector: 'app-train',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ExerciseCard, WorkoutTimer, AddExercise, WorkoutPicker, MyWorkouts],
+  imports: [ExerciseCard, WorkoutTimer, AddExercise, WorkoutPicker, MyWorkouts, DeloadHint],
   template: `
     <app-my-workouts
       [current]="split().id === free ? workout().id : null"
@@ -39,6 +40,8 @@ const perScreen = <T>(source: () => string, initial: () => T) =>
       (picked)="pick.set($event)"
       (cleared)="clear()"
     />
+
+    <app-deload-hint />
 
     <app-workout-timer
       [split]="split()"
