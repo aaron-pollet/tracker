@@ -85,6 +85,11 @@ const KINDS: Record<LoadKind, KindRule> = {
   },
 };
 
+/** The usual jump (kg) for each kind of exercise. */
+export const KIND_STEP = Object.fromEntries(
+  Object.entries(KINDS).map(([kind, rule]) => [kind, rule.step]),
+) as Record<LoadKind, number>;
+
 /** Every exercise in the catalog, by how it is loaded. A test checks none is missing. */
 const BY_KIND: Record<LoadKind, string[]> = {
   barbellLower: [

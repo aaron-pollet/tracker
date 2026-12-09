@@ -1,16 +1,12 @@
 import { ChangeDetectionStrategy, Component, input, output, signal } from '@angular/core';
-import { MAX_SETS } from '../../core/day.model';
+import { MAX_SETS, SetEntry } from '../../core/day.model';
 import { NOTE_MAX } from '../../core/exercises';
 import { parseDecimal } from '../../core/numbers';
+import { fmtKg } from '../../core/progression';
+import { platesText } from '../../core/warmup';
+import { addWarmups, enterSet, SetEdit, toggleWarmup } from '../../core/workout-session';
 import { ExerciseHistory } from '../../shared/exercise-history';
 import { ExerciseRow } from './exercise-row';
-
-/** One value typed into a set row. */
-export interface SetInput {
-  index: number;
-  field: 'kg' | 'reps';
-  value: number | null;
-}
 
 /** One exercise: swap picker, note, last time's sets, what to lift and today's set inputs. Presentational only. */
 @Component({
@@ -110,7 +106,7 @@ export interface SetInput {
             (r.index + 1) +
             (r.warmup ? ': warm-up, tap to make it a working set' : ': tap to mark as warm-up')
           "
-          (click)="warmup.emit(r.index)"
+          (click)="toggle(r.index)"
         >
           {{ r.label }}
         </button>
@@ -152,12 +148,54 @@ export interface SetInput {
       <button
         class="btn ghost small"
         type="button"
+        [attr.aria-expanded]="showWarmup()"
+        (click)="showWarmup.set(!showWarmup())"
+      >
+        Warm-up
+      </button>
+      <button
+        class="btn ghost small"
+        type="button"
         [attr.aria-expanded]="showHistory()"
         (click)="showHistory.set(!showHistory())"
       >
         History
       </button>
     </div>
+    @if (showWarmup()) {
+      @let w = s.warmup;
+      <div class="warmup">
+        @if (w !== null) {
+          <b>Warm-up for {{ kg(w.work) }} kg</b>
+          @if (w.sets.length) {
+            <ul>
+              @for (x of w.sets; track $index) {
+                <li>
+                  {{ kg(x.kg!) }} kg × {{ x.reps }}
+                  @if (w.barbell) {
+                    <span class="note"> · {{ plates(x.kg!) }}</span>
+                  }
+                </li>
+              }
+            </ul>
+          } @else {
+            <p class="note m0">No warm-up sets needed: make your first set an easy one.</p>
+          }
+          @if (w.barbell) {
+            <p class="note m0">
+              Working sets, {{ kg(w.work) }} kg: {{ plates(w.work) }} on a 20 kg bar.
+            </p>
+          }
+          @if (w.sets.length && !w.logged) {
+            <button class="btn ghost small" type="button" (click)="addRamp(w.sets)">
+              Add as warm-up sets
+            </button>
+          }
+        } @else {
+          <p class="note m0">Enter your weight in set 1 and I'll work out the warm-up.</p>
+        }
+      </div>
+    }
     @if (showTip()) {
       <p class="tip">{{ s.tip }} Tap a set number to mark it as a warm-up: warm-ups don't count.</p>
     }
@@ -173,20 +211,35 @@ export class ExerciseCard {
 
   readonly swap = output<string>();
   readonly addSet = output<void>();
-  readonly entry = output<SetInput>();
+  /** A change to this exercise's sets: a value typed, a warm-up marked or warm-ups added. */
+  readonly edit = output<SetEdit>();
+  /** A set's reps were entered: that set is done (its index). */
+  readonly setDone = output<number>();
   readonly note = output<string>();
   readonly remove = output<void>();
-  /** The set at this index was tapped: toggle it between warm-up and working set. */
-  readonly warmup = output<number>();
 
   protected readonly maxRows = MAX_SETS;
   protected readonly noteMax = NOTE_MAX;
   protected readonly editingNote = signal(false);
   protected readonly showTip = signal(false);
+  protected readonly showWarmup = signal(false);
+  protected readonly kg = fmtKg;
+  protected readonly plates = platesText;
   protected readonly showHistory = signal(false);
 
   protected enter(index: number, field: 'kg' | 'reps', e: Event) {
-    this.entry.emit({ index, field, value: parseDecimal((e.target as HTMLInputElement).value) });
+    const value = parseDecimal((e.target as HTMLInputElement).value);
+    this.edit.emit((d, at) => enterSet(d, at, index, field, value));
+    if (field === 'reps' && value !== null) this.setDone.emit(index);
+  }
+
+  /** Toggles a set between warm-up and working set. */
+  protected toggle(index: number) {
+    this.edit.emit((d, at) => toggleWarmup(d, at, index));
+  }
+
+  protected addRamp(sets: SetEntry[]) {
+    this.edit.emit((d, at) => addWarmups(d, at, sets));
   }
 
   protected saveNote(text: string) {
