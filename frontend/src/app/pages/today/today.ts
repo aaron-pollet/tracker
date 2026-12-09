@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, linkedSignal } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { isCheckInDay } from '../../core/check-in';
 import { fmtShort } from '../../core/dates';
 import { avgWeight, r0, suggestWorkout, totals, workoutDone } from '../../core/day-math';
 import { toWeight, WEIGHT_MAX, WEIGHT_MIN } from '../../core/day.model';
@@ -15,6 +16,11 @@ import { Meter } from '../../shared/meter';
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [Meter, RouterLink],
   template: `
+    @if (checkInDay()) {
+      <a class="card checkin-link" routerLink="/progress">
+        <b>Weekly check-in</b> <span class="note">See how your week went →</span>
+      </a>
+    }
     <section class="card">
       <h2>
         <span>Calories</span><span>target {{ r0(t().kcal) }}</span>
@@ -139,6 +145,9 @@ export class Today {
     ];
   });
   protected readonly done = computed(() => workoutDone(this.d()));
+  protected readonly checkInDay = computed(
+    () => this.store.isToday() && isCheckInDay(this.store.cur()),
+  );
   /** The day's logged workout, or the next one in the active split's rotation. */
   protected readonly workoutName = computed(() => {
     const w = this.d().workout;

@@ -4,14 +4,16 @@ import { r0 } from '../../core/day-math';
 import { GOAL_W, START, targetFor, WEEKS } from '../../core/plan';
 import { overall, weekRows } from '../../core/plan-progress';
 import { TrackerStore } from '../../core/tracker.store';
+import { CheckInCard } from './check-in';
 import { ExerciseProgress } from './exercise-progress';
+import { Trends } from './trends';
 import { WeightChart } from './weight-chart';
 
 /** The Progress tab: weight against the plan overall, as a chart, and week by week. */
 @Component({
   selector: 'app-progress',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [WeightChart, ExerciseProgress],
+  imports: [WeightChart, ExerciseProgress, Trends, CheckInCard],
   template: `
     @let o = overall();
     <section class="card">
@@ -40,6 +42,8 @@ import { WeightChart } from './weight-chart';
       </p>
     </section>
 
+    <app-check-in />
+
     <section class="card">
       <h2><span>Weight vs plan</span><span>kg</span></h2>
       <app-weight-chart />
@@ -48,6 +52,8 @@ import { WeightChart } from './weight-chart';
         weigh-ins · <span class="accent">line:</span> 7-day average
       </p>
     </section>
+
+    <app-trends />
 
     <app-exercise-progress />
 
