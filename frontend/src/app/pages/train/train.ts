@@ -3,18 +3,19 @@ import { filled, suggestWorkout, workoutDone } from '../../core/day-math';
 import { workoutKey } from '../../core/exercises';
 import { CUSTOM_SPLIT, isBuiltSplit } from '../../core/custom-workouts';
 import { chooseWorkout, WorkoutChoice } from '../../core/workout-choice';
+import { WARMUP_REST_S } from '../../core/rest';
+import { RestTimer } from '../../core/rest-timer.service';
 import { TrackerStore } from '../../core/tracker.store';
 import {
   clearWorkout,
   enterSet,
   isWorkout,
   removeExerciseSets,
-  SetTarget,
   toggleWarmup,
 } from '../../core/workout-session';
 import { AddExercise } from '../../shared/add-exercise';
 import { ExerciseCard, SetInput } from './exercise-card';
-import { ExerciseRow, extraRow, programRows, RowContext, slotChoiceIds } from './exercise-row';
+import { ExerciseRow, extraRow, programRows, RowContext, setTargetOf } from './exercise-row';
 import { MyWorkouts } from './my-workouts';
 import { WorkoutPicker } from './workout-picker';
 import { WorkoutTimer } from './workout-timer';
@@ -111,6 +112,7 @@ const perScreen = <T>(source: () => string, initial: () => T) =>
 })
 export class Train {
   protected readonly store = inject(TrackerStore);
+  private readonly rest = inject(RestTimer);
   private readonly day = this.store.curDay;
 
   protected readonly free = CUSTOM_SPLIT;
@@ -209,22 +211,17 @@ export class Train {
   }
 
   protected enter(r: ExerciseRow, e: SetInput) {
-    const at = this.setTarget(r);
+    const at = setTargetOf(r, this.split().id, this.workout().id);
     this.store.update(this.store.cur(), (d) => enterSet(d, at, e.index, e.field, e.value));
+    // Logging a set's reps means the set is done: start resting.
+    if (e.field === 'reps' && e.value !== null) {
+      this.rest.start(r.mine[e.index]?.warmup ? WARMUP_REST_S : r.rest, r.opt.name);
+    }
   }
 
   protected toggleWarmup(r: ExerciseRow, index: number) {
-    const at = this.setTarget(r);
+    const at = setTargetOf(r, this.split().id, this.workout().id);
     this.store.update(this.store.cur(), (d) => toggleWarmup(d, at, index));
-  }
-
-  private setTarget(r: ExerciseRow): SetTarget {
-    return {
-      split: this.split().id,
-      type: this.workout().id,
-      slotChoices: slotChoiceIds(r),
-      exerciseId: r.opt.id,
-    };
   }
 
   protected removeExtra(r: ExerciseRow) {
