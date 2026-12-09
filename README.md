@@ -68,6 +68,11 @@ Every exercise card says what to lift: before you log, **Today** (from last time
 - **History** on each card (and **Strength** on the Progress tab, for any exercise you've logged) charts an exercise over 1M / 3M / 6M / 1Y / All: estimated max (Epley), heaviest set, volume (kg × reps) or best set (reps, the only one for body-weight work), with the last 5 sessions listed. Tap a point to read it. Charts are drawn by `shared/line-chart.ts` from geometry built in `core/chart.ts`.
 - **Personal records**: a 🏆 line on the card when today beats every earlier session: a heavier weight, a higher estimated max, more reps at a weight than ever at that weight or more, or (body weight) more reps. After **Finish workout** the timer card sums up the session: working sets, kg moved and the records. Rules in `core/exercise-history.ts`.
 
+## Body measurements and progress photos
+
+- **Measurements** (Progress tab): waist, chest, hips, arm, thigh and neck in cm, logged on the day shown in the header, with how to measure each, the change since your first measurement and a chart per part. They're part of the day (`measurements` in `PUT /api/days/{date}`, table `body_measurement`, migration V8). An app version that leaves `measurements` out keeps the stored ones; an empty object clears them.
+- **Progress photos**: pick a pose (front / side / back) and take or choose a photo; the phone shrinks it to 1280 px JPEG (~200 KB) before uploading, and it's stored in Postgres (`progress_photo`, at most 2 MB each and 1,000 in all). The card shows the latest photos (tap one to view or delete it) and your first and latest photo of the pose side by side. `GET /api/photos`, `GET /api/photos/{id}` (the image, cached by the phone), `POST /api/photos` (multipart: `file`, `date`, `pose`), `DELETE /api/photos/{id}`. Photos need a connection; they aren't kept offline or in the JSON backup.
+
 ## Trends and weekly check-in
 
 - **Trends** (Progress tab) charts weight, calories, protein, training volume or workouts **daily, weekly or monthly** over 1M / 3M / 6M / 1Y / All. Weekly and monthly values average (weight, kcal, protein) or add up (volume, workouts); calories show the plan's current target and protein the 145 g minimum as a dashed line.

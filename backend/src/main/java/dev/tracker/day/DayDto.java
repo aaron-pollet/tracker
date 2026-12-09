@@ -18,14 +18,20 @@ import java.util.Map;
 
 /**
  * One day as the frontend sees it, validated at the edge. PUT replaces the whole day, so the client
- * always sends the complete state and retries are harmless. Mapped to {@link DayService.Day} by the controller.
+ * always sends the complete state and retries are harmless. {@code measurements} (cm by body part) may be
+ * left out, by app versions that predate it: the stored ones are then kept. Mapped to {@link DayService.Day} by the controller.
  */
 public record DayDto(
         @NotNull LocalDate date,
         @DecimalMin("30.0") @DecimalMax("300.0") BigDecimal weight,
         boolean tennis,
         @NotNull @Size(max = 100) List<@Valid Food> foods,
-        @Valid Workout workout) {
+        @Valid Workout workout,
+        @Size(max = 10) Map<@NotNull @Pattern(regexp = DayDto.BODY_PART) String,
+                @NotNull @DecimalMin("10.0") @DecimalMax("300.0") BigDecimal> measurements) {
+
+    /** The body parts that can be measured. */
+    public static final String BODY_PART = "waist|chest|hips|arm|thigh|neck";
 
     public record Food(
             @NotNull @Size(min = 1, max = 80) String name,

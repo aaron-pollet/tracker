@@ -6,6 +6,8 @@ import { overall, weekRows } from '../../core/plan-progress';
 import { TrackerStore } from '../../core/tracker.store';
 import { CheckInCard } from './check-in';
 import { ExerciseProgress } from './exercise-progress';
+import { MeasurementsCard } from './measurements-card';
+import { PhotosCard } from './photos-card';
 import { Trends } from './trends';
 import { WeightChart } from './weight-chart';
 
@@ -13,7 +15,7 @@ import { WeightChart } from './weight-chart';
 @Component({
   selector: 'app-progress',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [WeightChart, ExerciseProgress, Trends, CheckInCard],
+  imports: [WeightChart, ExerciseProgress, Trends, CheckInCard, MeasurementsCard, PhotosCard],
   template: `
     @let o = overall();
     <section class="card">
@@ -56,6 +58,10 @@ import { WeightChart } from './weight-chart';
     <app-trends />
 
     <app-exercise-progress />
+
+    <app-measurements-card />
+
+    <app-photos-card />
 
     <section class="card">
       <h2><span>By week</span></h2>
