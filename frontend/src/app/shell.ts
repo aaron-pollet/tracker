@@ -3,7 +3,9 @@ import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { fmtDay, fmtWeekdayShort } from './core/dates';
 import { START, targetFor, WEEKS } from './core/plan';
 import { TrackerStore } from './core/tracker.store';
+import { RestTimerBar } from './shared/rest-timer-bar';
 import { SyncStatus } from './shared/sync-status';
+import { UpdateBanner } from './shared/update-banner';
 
 /** Where a date falls in the plan, for the header. */
 function planPhase(s: string): string {
@@ -17,7 +19,7 @@ function planPhase(s: string): string {
 @Component({
   selector: 'app-shell',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterOutlet, RouterLink, RouterLinkActive, SyncStatus],
+  imports: [RouterOutlet, RouterLink, RouterLinkActive, SyncStatus, RestTimerBar, UpdateBanner],
   template: `
     <header class="bar">
       <div class="bar-in">
@@ -46,12 +48,14 @@ function planPhase(s: string): string {
 
     <main>
       <div class="wrap">
+        <app-update-banner />
         <router-outlet />
         <app-sync-status />
       </div>
     </main>
 
     <nav class="tabs" aria-label="Sections">
+      <app-rest-timer-bar />
       <div class="tabs-in">
         @for (t of tabs; track t.path) {
           <a [routerLink]="t.path" routerLinkActive="active" ariaCurrentWhenActive="page">
