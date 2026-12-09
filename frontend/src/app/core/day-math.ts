@@ -69,7 +69,7 @@ export const workoutDone = (d: Day | undefined) =>
  * change, so the cache can't go stale, and lookups for many exercises share one sort.
  */
 const workoutDatesCache = new WeakMap<Days, string[]>();
-function workoutDates(days: Days): string[] {
+export function workoutDates(days: Days): string[] {
   let ks = workoutDatesCache.get(days);
   if (!ks) {
     ks = Object.keys(days)
