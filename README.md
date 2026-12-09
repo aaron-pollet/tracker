@@ -79,6 +79,11 @@ Every exercise card says what to lift: before you log, **Today** (from last time
 - **Weight trend**: daily weight shows the weigh-ins as dots and a smoothed trend line (exponential average, 10% per day, so a single salty day barely moves it; a weigh-in after a gap counts for the days it stands for), next to the plan. Rules in `core/trends.ts`.
 - **Weekly check-in** (top of Progress, and a link on the Today tab on Sundays): the last 7 days' trend and change against the plan's, kcal and protein per day, weigh-ins, workouts and tennis, and what to change, following the plan's "off track" rules: too few weigh-ins, losing over 1.2 kg/week after week 2 (eat 150–200 kcal more), behind plan two weeks running (check tracking, add steps or eat 100–150 kcal less), over the kcal target, or protein under the minimum. Rules in `core/check-in.ts`.
 
+## Food: barcodes and saved meals
+
+- **Scan a barcode** (Food tab): the camera reads EAN/UPC codes (or type the number), the product is looked up in [Open Food Facts](https://world.openfoodfacts.org) (free and open; only the barcode is sent), and you enter the grams eaten (the label's serving by default) to log kcal and macros. The browser's own `BarcodeDetector` is used where it reads food barcodes (Chrome on Android); elsewhere (Safari on iPhone) the `barcode-detector` ponyfill loads on first scan, with its WebAssembly reader served from the app (`/zxing/zxing_reader.wasm`, copied by `angular.json`) rather than a CDN. Rules in `core/food-facts.ts`, reader in `core/barcode-reader.ts`.
+- **Saved meals**: **Save as meal** under the logged foods saves the ticked foods under a name; the meal chips under "Add food" log all of a meal's foods in one tap (**Manage** deletes). Synced like notes (`GET/PUT /api/meals`, tables `saved_meal` and `saved_meal_food`, migration V9) and included in the JSON backup. Rules in `core/meals.ts`.
+
 ## Log (agenda)
 
 The **Log** tab shows a month calendar with a dot per day for a workout, food, a weigh-in and tennis, plus a month summary. Tap a day to see what you logged (weight, kcal and macros against the target, the workout with every exercise's sets); **Open this day** jumps to it on the other tabs to edit.

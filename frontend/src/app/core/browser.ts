@@ -11,6 +11,7 @@ export const STORAGE = {
   extras: 'tracker-extras-v1',
   customWorkouts: 'tracker-custom-workouts-v1',
   splitDays: 'tracker-split-days-v1',
+  meals: 'tracker-meals-v1',
   /** When the deload hint was last put away (a date). */
   deloadDismissed: 'tracker-deload-dismissed-v1',
   auth: 'tracker-auth-v1',
@@ -28,6 +29,7 @@ export const LOG_KEYS = [
   STORAGE.extras,
   STORAGE.customWorkouts,
   STORAGE.splitDays,
+  STORAGE.meals,
   STORAGE.deloadDismissed,
 ];
 

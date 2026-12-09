@@ -14,12 +14,15 @@ import { FoodFields, parseFood } from '../../core/food-entry';
 import { targetFor } from '../../core/plan';
 import { TrackerStore } from '../../core/tracker.store';
 import { Meter } from '../../shared/meter';
+import { BarcodeScan } from './barcode-scan';
+import { SavedMeals } from './saved-meals';
+import { SaveMeal } from './save-meal';
 
 /** The Food tab: what you ate on the day, adding food, and quick re-adds of recent foods. */
 @Component({
   selector: 'app-food',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [Meter],
+  imports: [Meter, BarcodeScan, SavedMeals, SaveMeal],
   template: `
     <section class="card">
       <h2>
@@ -31,6 +34,7 @@ import { Meter } from '../../shared/meter';
 
     <section class="card">
       <h2><span>Add food</span></h2>
+      <app-barcode-scan class="scan-box" (picked)="push($event)" />
       <form class="stack" autocomplete="off" (submit)="add($event, form)" #form>
         <label class="f" for="fName"
           >Name<input
@@ -74,6 +78,7 @@ import { Meter } from '../../shared/meter';
           }
         </div>
       }
+      <app-saved-meals />
     </section>
 
     <section class="card">
@@ -101,6 +106,7 @@ import { Meter } from '../../shared/meter';
             </li>
           }
         </ul>
+        <app-save-meal [foods]="d().foods" />
       } @else {
         <p class="note m0">Nothing logged yet for this day.</p>
       }
