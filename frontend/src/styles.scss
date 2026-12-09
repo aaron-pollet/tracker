@@ -1171,6 +1171,57 @@ textarea.note-in {
   filter: drop-shadow(0 0 6px rgba(255, 79, 163, 0.7));
 }
 
+/* ---------- records and exercise history ---------- */
+.record {
+  font-size: 13px;
+  margin: 0 0 8px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  border-left: 3px solid var(--good);
+  background: color-mix(in srgb, var(--good) 12%, transparent);
+}
+.ex-hist {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+}
+.chart .hit {
+  cursor: pointer;
+}
+.chart-read {
+  margin: 0;
+  min-height: 1.4em;
+}
+.hist-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  font-size: 13px;
+}
+.hist-list li {
+  display: flex;
+  gap: 8px;
+  padding: 3px 0;
+}
+.hist-list b {
+  min-width: 52px;
+}
+.summary {
+  margin-top: 10px;
+}
+.summary ul {
+  margin: 6px 0 0;
+  padding-left: 18px;
+  font-size: 13px;
+}
+.ex-progress .ex-hist {
+  border-top: 0;
+  padding-top: 0;
+}
+
 /* ---------- rest timer (above the tab bar) ---------- */
 .rest-bar {
   position: relative;

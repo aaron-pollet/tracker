@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, input, output, signal } from '@angu
 import { MAX_SETS } from '../../core/day.model';
 import { NOTE_MAX } from '../../core/exercises';
 import { parseDecimal } from '../../core/numbers';
+import { ExerciseHistory } from '../../shared/exercise-history';
 import { ExerciseRow } from './exercise-row';
 
 /** One value typed into a set row. */
@@ -15,6 +16,7 @@ export interface SetInput {
 @Component({
   selector: 'app-exercise-card',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [ExerciseHistory],
   host: { class: 'ex', '[class.ex-extra]': 'row().extra' },
   template: `
     @let s = row();
@@ -91,6 +93,9 @@ export interface SetInput {
         <b>{{ a.when === 'next' ? 'Next time' : 'Today' }}:</b> {{ a.text }}
       </p>
     }
+    @if (s.record !== null) {
+      <p class="record" role="status">🏆 <b>New record!</b> {{ s.record }}</p>
+    }
     <div class="sets">
       <span class="hd">set</span><span class="hd">kg</span><span class="hd">reps</span>
       @for (r of s.rows; track r.index) {
@@ -144,9 +149,20 @@ export interface SetInput {
       >
         How to progress
       </button>
+      <button
+        class="btn ghost small"
+        type="button"
+        [attr.aria-expanded]="showHistory()"
+        (click)="showHistory.set(!showHistory())"
+      >
+        History
+      </button>
     </div>
     @if (showTip()) {
       <p class="tip">{{ s.tip }} Tap a set number to mark it as a warm-up: warm-ups don't count.</p>
+    }
+    @if (showHistory()) {
+      <app-exercise-history class="ex-hist" [exerciseId]="s.opt.id" [name]="s.opt.name" />
     }
   `,
 })
@@ -167,6 +183,7 @@ export class ExerciseCard {
   protected readonly noteMax = NOTE_MAX;
   protected readonly editingNote = signal(false);
   protected readonly showTip = signal(false);
+  protected readonly showHistory = signal(false);
 
   protected enter(index: number, field: 'kg' | 'reps', e: Event) {
     this.entry.emit({ index, field, value: parseDecimal((e.target as HTMLInputElement).value) });

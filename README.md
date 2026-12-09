@@ -63,6 +63,8 @@ Every exercise card says what to lift: before you log, **Today** (from last time
 - **Per-set targets** (Warrior Shredding, NEAL full body): a reverse pyramid like `5–6 / 6–7 / 7–8` progresses each set on its own, matching your heaviest set to set 1; a pyramid that builds up like `12–15 / 8–10 / 8–10` matches your lightest set to set 1 ("Set 1: 62.5 kg (+2.5) · Set 2: 54 kg, aim for 7 …"); rest-pause like `12–15 + 4–6 ×3` (a set, then 3 mini-sets at one weight) adds weight once every part hits the top of its range.
 - **Warm-ups**: tap a set number to mark it **W**. Warm-ups are saved (`workout_set.warmup`) and shown as "+N warm-ups", but never count for "Last time" placeholders of working sets or for suggestions.
 - **How to progress** on each card explains the rule for that exercise.
+- **History** on each card (and **Strength** on the Progress tab, for any exercise you've logged) charts an exercise over 1M / 3M / 6M / 1Y / All: estimated max (Epley), heaviest set, volume (kg × reps) or best set (reps, the only one for body-weight work), with the last 5 sessions listed. Tap a point to read it. Charts are drawn by `shared/line-chart.ts` from geometry built in `core/chart.ts`.
+- **Personal records**: a 🏆 line on the card when today beats every earlier session: a heavier weight, a higher estimated max, more reps at a weight than ever at that weight or more, or (body weight) more reps. After **Finish workout** the timer card sums up the session: working sets, kg moved and the records. Rules in `core/exercise-history.ts`.
 
 ## Log (agenda)
 
