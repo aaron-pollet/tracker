@@ -41,6 +41,7 @@ describe('TrackerStore sync', () => {
     (await expectReq(http, 'GET', `${API}/api/extras`)).flush({ extras: {} });
     (await expectReq(http, 'GET', `${API}/api/custom-workouts`)).flush({ workouts: [] });
     (await expectReq(http, 'GET', `${API}/api/split-days`)).flush({ workouts: [] });
+    (await expectReq(http, 'GET', `${API}/api/meals`)).flush({ meals: [] });
     const req = await expectReq(http, 'GET', `${API}/api/days`);
     expect(req.request.headers.get('Authorization')).toBe(`Bearer ${SESSION}`);
     req.flush([{ ...emptyDay('2026-12-07'), weight: 104.2 }]);
@@ -65,6 +66,7 @@ describe('TrackerStore sync', () => {
     (await expectReq(http, 'GET', `${API}/api/extras`)).flush({ extras: {} });
     (await expectReq(http, 'GET', `${API}/api/custom-workouts`)).flush({ workouts: [] });
     (await expectReq(http, 'GET', `${API}/api/split-days`)).flush({ workouts: [] });
+    (await expectReq(http, 'GET', `${API}/api/meals`)).flush({ meals: [] });
     const get = await expectReq(http, 'GET', `${API}/api/days`);
     get.flush([local]);
     await vi.waitFor(() => expect(store.sync()).toBe('synced'));
@@ -83,6 +85,7 @@ describe('TrackerStore sync', () => {
     (await expectReq(http, 'GET', `${API}/api/extras`)).flush({ extras: {} });
     (await expectReq(http, 'GET', `${API}/api/custom-workouts`)).flush({ workouts: [] });
     (await expectReq(http, 'GET', `${API}/api/split-days`)).flush({ workouts: [] });
+    (await expectReq(http, 'GET', `${API}/api/meals`)).flush({ meals: [] });
     (await expectReq(http, 'GET', `${API}/api/days`)).flush([]);
     // the server didn't have this day, so it is pushed
     const put = await expectReq(http, 'PUT', `${API}/api/days/2026-12-09`);
@@ -114,6 +117,7 @@ describe('TrackerStore sync', () => {
     (await expectReq(http, 'GET', `${API}/api/extras`)).flush({ extras: {} });
     (await expectReq(http, 'GET', `${API}/api/custom-workouts`)).flush({ workouts: [] });
     (await expectReq(http, 'GET', `${API}/api/split-days`)).flush({ workouts: [] });
+    (await expectReq(http, 'GET', `${API}/api/meals`)).flush({ meals: [] });
     (await expectReq(http, 'GET', `${API}/api/days`)).flush([]);
     await vi.waitFor(() => expect(store.sync()).toBe('synced'));
     expect(store.activeSplit().name).toBe('Apollonian');
@@ -137,6 +141,7 @@ describe('TrackerStore sync', () => {
     (await expectReq(http, 'GET', `${API}/api/extras`)).flush({ extras: {} });
     (await expectReq(http, 'GET', `${API}/api/custom-workouts`)).flush({ workouts: [] });
     (await expectReq(http, 'GET', `${API}/api/split-days`)).flush({ workouts: [] });
+    (await expectReq(http, 'GET', `${API}/api/meals`)).flush({ meals: [] });
     (await expectReq(http, 'GET', `${API}/api/days`)).flush([]);
     await vi.waitFor(() => expect(store.sync()).toBe('synced'));
 
@@ -149,6 +154,31 @@ describe('TrackerStore sync', () => {
     await vi.waitFor(() => expect(store.pending()).toBe(0));
   });
 
+  it('pulls saved meals and pushes a new one', async () => {
+    const { store, http } = setup();
+    const shake = {
+      id: 'm-shake',
+      name: 'Shake',
+      foods: [{ name: 'Whey', kcal: 120, p: 24, c: 3, f: 1 }],
+    };
+    (await expectReq(http, 'GET', `${API}/api/settings`)).flush({ activeSplit: null });
+    (await expectReq(http, 'GET', `${API}/api/notes`)).flush({ notes: {} });
+    (await expectReq(http, 'GET', `${API}/api/extras`)).flush({ extras: {} });
+    (await expectReq(http, 'GET', `${API}/api/custom-workouts`)).flush({ workouts: [] });
+    (await expectReq(http, 'GET', `${API}/api/split-days`)).flush({ workouts: [] });
+    (await expectReq(http, 'GET', `${API}/api/meals`)).flush({ meals: [shake] });
+    (await expectReq(http, 'GET', `${API}/api/days`)).flush([]);
+    await vi.waitFor(() => expect(store.meals()).toEqual([shake]));
+
+    const oats = { name: 'Oats', kcal: 228, p: 8, c: 39, f: 4 };
+    expect(store.saveMeal('Breakfast', [oats])).toBe(true);
+    const put = await expectReq(http, 'PUT', `${API}/api/meals`);
+    expect(put.request.body).toEqual({
+      meals: [shake, { id: 'm-breakfast', name: 'Breakfast', foods: [oats] }],
+    });
+    put.flush(put.request.body);
+  });
+
   it('keeps exercise notes on the device and syncs them to the server', async () => {
     const { store, http } = setup();
     (await expectReq(http, 'GET', `${API}/api/settings`)).flush({ activeSplit: null });
@@ -158,6 +188,7 @@ describe('TrackerStore sync', () => {
     (await expectReq(http, 'GET', `${API}/api/extras`)).flush({ extras: {} });
     (await expectReq(http, 'GET', `${API}/api/custom-workouts`)).flush({ workouts: [] });
     (await expectReq(http, 'GET', `${API}/api/split-days`)).flush({ workouts: [] });
+    (await expectReq(http, 'GET', `${API}/api/meals`)).flush({ meals: [] });
     (await expectReq(http, 'GET', `${API}/api/days`)).flush([]);
     await vi.waitFor(() => expect(store.sync()).toBe('synced'));
     expect(store.notes()).toEqual({ 'gzclp/d1/squat': 'Use the safety bars' });
@@ -191,6 +222,7 @@ describe('TrackerStore sync', () => {
     (await expectReq(http, 'GET', `${API}/api/extras`)).flush({ extras: {} });
     (await expectReq(http, 'GET', `${API}/api/custom-workouts`)).flush({ workouts: [] });
     (await expectReq(http, 'GET', `${API}/api/split-days`)).flush({ workouts: [] });
+    (await expectReq(http, 'GET', `${API}/api/meals`)).flush({ meals: [] });
     (await expectReq(http, 'GET', `${API}/api/days`)).flush([]);
     await vi.waitFor(() => expect(store.sync()).toBe('synced'));
 
@@ -217,6 +249,7 @@ describe('TrackerStore: your own workouts', () => {
     (await expectReq(http, 'GET', `${API}/api/extras`)).flush({ extras: {} });
     (await expectReq(http, 'GET', `${API}/api/custom-workouts`)).flush({ workouts: [] });
     (await expectReq(http, 'GET', `${API}/api/split-days`)).flush({ workouts: [] });
+    (await expectReq(http, 'GET', `${API}/api/meals`)).flush({ meals: [] });
     (await expectReq(http, 'GET', `${API}/api/days`)).flush([]);
     await vi.waitFor(() => expect(store.sync()).toBe('synced'));
 
@@ -250,6 +283,7 @@ describe('TrackerStore: your own split', () => {
       workouts: [{ id: 'w-free', name: 'Free' }],
     });
     (await expectReq(http, 'GET', `${API}/api/split-days`)).flush({ workouts: [] });
+    (await expectReq(http, 'GET', `${API}/api/meals`)).flush({ meals: [] });
     (await expectReq(http, 'GET', `${API}/api/days`)).flush([]);
     await vi.waitFor(() => expect(store.sync()).toBe('synced'));
 

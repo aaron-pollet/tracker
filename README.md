@@ -63,6 +63,11 @@ Every exercise card says what to lift: before you log, **Today** (from last time
 - **Warm-ups**: tap a set number to mark it **W**. Warm-ups are saved (`workout_set.warmup`) and shown as "+N warm-ups", but never count for "Last time" placeholders of working sets or for suggestions.
 - **How to progress** on each card explains the rule for that exercise.
 
+## Food: barcodes and saved meals
+
+- **Scan a barcode** (Food tab): the camera reads EAN/UPC codes (or type the number), the product is looked up in [Open Food Facts](https://world.openfoodfacts.org) (free and open; only the barcode is sent), and you enter the grams eaten (the label's serving by default) to log kcal and macros. The browser's own `BarcodeDetector` is used where it reads food barcodes (Chrome on Android); elsewhere (Safari on iPhone) the `barcode-detector` ponyfill loads on first scan, with its WebAssembly reader served from the app (`/zxing/zxing_reader.wasm`, copied by `angular.json`) rather than a CDN. Rules in `core/food-facts.ts`, reader in `core/barcode-reader.ts`.
+- **Saved meals**: **Save as meal** under the logged foods saves the ticked foods under a name; the meal chips under "Add food" log all of a meal's foods in one tap (**Manage** deletes). Synced like notes (`GET/PUT /api/meals`, tables `saved_meal` and `saved_meal_food`, migration V9) and included in the JSON backup. Rules in `core/meals.ts`.
+
 ## Log (agenda)
 
 The **Log** tab shows a month calendar with a dot per day for a workout, food, a weigh-in and tennis, plus a month summary. Tap a day to see what you logged (weight, kcal and macros against the target, the workout with every exercise's sets); **Open this day** jumps to it on the other tabs to edit.

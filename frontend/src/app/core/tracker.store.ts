@@ -23,7 +23,7 @@ import {
   ownSplit,
 } from './custom-workouts';
 import { addDays, todayStr } from './dates';
-import { Day, Days, emptyDay, hasData, normalizeDay } from './day.model';
+import { Day, Days, emptyDay, Food, hasData, normalizeDay } from './day.model';
 import {
   cleanExtras,
   cleanNote,
@@ -34,6 +34,7 @@ import {
   workoutKey,
 } from './exercises';
 import { LocalDoc } from './local-doc';
+import { cleanMeals, MEALS_MAX, newMeal, SavedMeal } from './meals';
 import { SettingsService } from './settings.service';
 import { DEFAULT_SPLIT, findSplit, Split } from './splits';
 
@@ -116,6 +117,10 @@ export class TrackerStore {
   };
   readonly customWorkouts = this.builtDocs.free.value.asReadonly();
   readonly splitDays = this.builtDocs.splitDay.value.asReadonly();
+
+  /** Meals you saved to log again in one tap. */
+  private readonly mealsDoc = new LocalDoc(STORAGE.meals, 'meals', cleanMeals);
+  readonly meals = this.mealsDoc.value.asReadonly();
   readonly built = computed<BuiltWorkouts>(() => ({
     free: this.customWorkouts(),
     splitDay: this.splitDays(),
@@ -194,6 +199,7 @@ export class TrackerStore {
     }
     this.importBuilt('free', backup.customWorkouts);
     this.importBuilt('splitDay', backup.splitDays);
+    this.importMeals(backup.meals);
     this.days.update((all) => {
       const next = { ...all };
       backup.days.forEach((d) => (next[d.date] = d));
@@ -212,6 +218,7 @@ export class TrackerStore {
       extras: this.extras(),
       customWorkouts: this.customWorkouts(),
       splitDays: this.splitDays(),
+      meals: this.meals(),
       days: this.days(),
     };
     return backupJson(data, new Date());
@@ -324,6 +331,34 @@ export class TrackerStore {
     this.pushBuilt(kind);
   }
 
+  /* ---------- saved meals ---------- */
+  /** Saves foods as a meal; false when there's nothing to save or no room. */
+  saveMeal(name: string, foods: Food[]): boolean {
+    const meal = newMeal(name, foods, this.meals());
+    if (!meal) return false;
+    this.mealsDoc.change([...this.meals(), meal]);
+    this.pushMeals();
+    return true;
+  }
+
+  deleteMeal(id: string) {
+    this.mealsDoc.change(this.meals().filter((m) => m.id !== id));
+    this.pushMeals();
+  }
+
+  /** Adds a backup's meals, replacing ones with the same id. */
+  private importMeals(incoming: SavedMeal[]) {
+    if (!incoming.length) return;
+    const ids = new Set(incoming.map((m) => m.id));
+    const kept = this.meals().filter((m) => !ids.has(m.id));
+    this.mealsDoc.change([...kept, ...incoming].slice(0, MEALS_MAX));
+    this.pushMeals();
+  }
+
+  private pushMeals() {
+    return this.pushDoc(this.mealsDoc, (meals) => this.api.putMeals({ meals }));
+  }
+
   private pushBuilt(kind: BuiltKind) {
     return this.pushDoc(this.builtDocs[kind], (workouts) => this.api.putBuilt(kind, { workouts }));
   }
@@ -423,16 +458,18 @@ export class TrackerStore {
       this.pushExtras(),
       this.pushBuilt('free'),
       this.pushBuilt('splitDay'),
+      this.pushMeals(),
     ]);
     if (pushed.includes(false)) return;
     let server: Day[];
     try {
-      const [prefs, notes, extras, free, splitDays, days] = await Promise.all([
+      const [prefs, notes, extras, free, splitDays, meals, days] = await Promise.all([
         this.request(this.api.getPrefs()),
         this.request(this.api.getNotes()),
         this.request(this.api.getExtras()),
         this.request(this.api.getBuilt('free')),
         this.request(this.api.getBuilt('splitDay')),
+        this.request(this.api.getMeals()),
         this.request(this.api.list()),
       ]);
       // No split chosen on the server yet: keep this device's.
@@ -441,6 +478,7 @@ export class TrackerStore {
       this.extrasDoc.pull(extras?.extras);
       this.builtDocs.free.pull(free?.workouts);
       this.builtDocs.splitDay.pull(splitDays?.workouts);
+      this.mealsDoc.pull(meals?.meals);
       server = days;
     } catch (e) {
       this.failed(e);

@@ -85,7 +85,8 @@ const loose = (v: unknown): Loose => (v && typeof v === 'object' ? (v as Loose) 
 /** Text that is an id, or null. */
 const toId = (v: unknown) => (typeof v === 'string' && ID.test(v) ? v : null);
 
-function toFood(raw: unknown): Food {
+/** A food from outside data, with a name and numbers (missing ones are 0). */
+export function normalizeFood(raw: unknown): Food {
   const f = loose(raw);
   const name = typeof f['name'] === 'string' ? f['name'].trim().slice(0, FOOD_NAME_MAX) : '';
   return {
@@ -135,7 +136,7 @@ export function normalizeDay(raw: unknown, date?: string): Day | null {
     date: d,
     weight: toWeight(toNumber(r['weight'])),
     tennis: !!r['tennis'],
-    foods: Array.isArray(r['foods']) ? r['foods'].map(toFood) : [],
+    foods: Array.isArray(r['foods']) ? r['foods'].map(normalizeFood) : [],
     workout: toWorkout(r['workout']),
   };
 }
