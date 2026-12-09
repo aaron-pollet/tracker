@@ -1,5 +1,5 @@
-import { clock, timeOfDay } from './day-math';
-import { Day, SetEntry, Workout } from './day.model';
+import { clock, filled, timeOfDay } from './day-math';
+import { Day, MAX_SETS, SetEntry, Workout } from './day.model';
 
 /**
  * The rules for one day's workout session: which workout the day holds, the timer, and set entry.
@@ -90,6 +90,9 @@ function setsFor(d: Day, at: SetTarget, index: number): SetEntry[] {
   return sets;
 }
 
+/** An edit to one exercise's sets, applied where the screen says they're logged (a command). */
+export type SetEdit = (d: Day, at: SetTarget) => void;
+
 /** Logs one value of one set. */
 export function enterSet(
   d: Day,
@@ -106,6 +109,14 @@ export function toggleWarmup(d: Day, at: SetTarget, index: number) {
   const set = setsFor(d, at, index)[index];
   if (set.warmup) delete set.warmup;
   else set.warmup = true;
+}
+
+/** Puts warm-up sets before the exercise's logged sets (empty rows dropped, at most MAX_SETS in all). */
+export function addWarmups(d: Day, at: SetTarget, warmups: SetEntry[]) {
+  const w = useWorkout(d, at.split, at.type, true);
+  const logged = setsFor(d, at, 0).filter(filled);
+  const ramp = warmups.map((x): SetEntry => ({ kg: x.kg, reps: x.reps, warmup: true }));
+  w.sets[at.exerciseId] = [...ramp, ...logged].slice(0, MAX_SETS);
 }
 
 /** Drops the day's sets for one exercise. */

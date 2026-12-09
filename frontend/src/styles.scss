@@ -1170,3 +1170,20 @@ textarea.note-in {
 [data-theme='neon'] .tabs a.active svg {
   filter: drop-shadow(0 0 6px rgba(255, 79, 163, 0.7));
 }
+
+/* ---------- warm-up and plates ---------- */
+.warmup {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  margin-top: 8px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--accent-soft);
+  font-size: 13px;
+}
+.warmup ul {
+  margin: 0;
+  padding-left: 18px;
+}

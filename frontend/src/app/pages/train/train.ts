@@ -4,17 +4,10 @@ import { workoutKey } from '../../core/exercises';
 import { CUSTOM_SPLIT, isBuiltSplit } from '../../core/custom-workouts';
 import { chooseWorkout, WorkoutChoice } from '../../core/workout-choice';
 import { TrackerStore } from '../../core/tracker.store';
-import {
-  clearWorkout,
-  enterSet,
-  isWorkout,
-  removeExerciseSets,
-  SetTarget,
-  toggleWarmup,
-} from '../../core/workout-session';
+import { clearWorkout, isWorkout, removeExerciseSets, SetEdit } from '../../core/workout-session';
 import { AddExercise } from '../../shared/add-exercise';
-import { ExerciseCard, SetInput } from './exercise-card';
-import { ExerciseRow, extraRow, programRows, RowContext, slotChoiceIds } from './exercise-row';
+import { ExerciseCard } from './exercise-card';
+import { ExerciseRow, extraRow, programRows, RowContext, setTargetOf } from './exercise-row';
 import { MyWorkouts } from './my-workouts';
 import { WorkoutPicker } from './workout-picker';
 import { WorkoutTimer } from './workout-timer';
@@ -63,8 +56,7 @@ const perScreen = <T>(source: () => string, initial: () => T) =>
             [row]="r"
             (swap)="swap(r.slot.id, $event)"
             (addSet)="addSet(r.slot.id)"
-            (entry)="enter(r, $event)"
-            (warmup)="toggleWarmup(r, $event)"
+            (edit)="edit(r, $event)"
             (note)="store.setNote(r.noteKey, $event)"
           />
         }
@@ -86,8 +78,7 @@ const perScreen = <T>(source: () => string, initial: () => T) =>
           [row]="r"
           [badge]="isBuilt() ? null : 'Extra'"
           (addSet)="addSet(r.slot.id)"
-          (entry)="enter(r, $event)"
-          (warmup)="toggleWarmup(r, $event)"
+          (edit)="edit(r, $event)"
           (note)="store.setNote(r.noteKey, $event)"
           (remove)="removeExtra(r)"
         />
@@ -208,23 +199,9 @@ export class Train {
     this.addedRows.update((x) => ({ ...x, [slotId]: (x[slotId] ?? 0) + 1 }));
   }
 
-  protected enter(r: ExerciseRow, e: SetInput) {
-    const at = this.setTarget(r);
-    this.store.update(this.store.cur(), (d) => enterSet(d, at, e.index, e.field, e.value));
-  }
-
-  protected toggleWarmup(r: ExerciseRow, index: number) {
-    const at = this.setTarget(r);
-    this.store.update(this.store.cur(), (d) => toggleWarmup(d, at, index));
-  }
-
-  private setTarget(r: ExerciseRow): SetTarget {
-    return {
-      split: this.split().id,
-      type: this.workout().id,
-      slotChoices: slotChoiceIds(r),
-      exerciseId: r.opt.id,
-    };
+  protected edit(r: ExerciseRow, change: SetEdit) {
+    const at = setTargetOf(r, this.split().id, this.workout().id);
+    this.store.update(this.store.cur(), (d) => change(d, at));
   }
 
   protected removeExtra(r: ExerciseRow) {
