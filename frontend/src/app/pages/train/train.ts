@@ -6,15 +6,9 @@ import { chooseWorkout, WorkoutChoice } from '../../core/workout-choice';
 import { WARMUP_REST_S } from '../../core/rest';
 import { RestTimer } from '../../core/rest-timer.service';
 import { TrackerStore } from '../../core/tracker.store';
-import {
-  clearWorkout,
-  enterSet,
-  isWorkout,
-  removeExerciseSets,
-  toggleWarmup,
-} from '../../core/workout-session';
+import { clearWorkout, isWorkout, removeExerciseSets, SetEdit } from '../../core/workout-session';
 import { AddExercise } from '../../shared/add-exercise';
-import { ExerciseCard, SetInput } from './exercise-card';
+import { ExerciseCard } from './exercise-card';
 import { ExerciseRow, extraRow, programRows, RowContext, setTargetOf } from './exercise-row';
 import { MyWorkouts } from './my-workouts';
 import { WorkoutPicker } from './workout-picker';
@@ -64,8 +58,8 @@ const perScreen = <T>(source: () => string, initial: () => T) =>
             [row]="r"
             (swap)="swap(r.slot.id, $event)"
             (addSet)="addSet(r.slot.id)"
-            (entry)="enter(r, $event)"
-            (warmup)="toggleWarmup(r, $event)"
+            (edit)="edit(r, $event)"
+            (setDone)="rested(r, $event)"
             (note)="store.setNote(r.noteKey, $event)"
           />
         }
@@ -87,8 +81,8 @@ const perScreen = <T>(source: () => string, initial: () => T) =>
           [row]="r"
           [badge]="isBuilt() ? null : 'Extra'"
           (addSet)="addSet(r.slot.id)"
-          (entry)="enter(r, $event)"
-          (warmup)="toggleWarmup(r, $event)"
+          (edit)="edit(r, $event)"
+          (setDone)="rested(r, $event)"
           (note)="store.setNote(r.noteKey, $event)"
           (remove)="removeExtra(r)"
         />
@@ -210,18 +204,14 @@ export class Train {
     this.addedRows.update((x) => ({ ...x, [slotId]: (x[slotId] ?? 0) + 1 }));
   }
 
-  protected enter(r: ExerciseRow, e: SetInput) {
+  protected edit(r: ExerciseRow, change: SetEdit) {
     const at = setTargetOf(r, this.split().id, this.workout().id);
-    this.store.update(this.store.cur(), (d) => enterSet(d, at, e.index, e.field, e.value));
-    // Logging a set's reps means the set is done: start resting.
-    if (e.field === 'reps' && e.value !== null) {
-      this.rest.start(r.mine[e.index]?.warmup ? WARMUP_REST_S : r.rest, r.opt.name);
-    }
+    this.store.update(this.store.cur(), (d) => change(d, at));
   }
 
-  protected toggleWarmup(r: ExerciseRow, index: number) {
-    const at = setTargetOf(r, this.split().id, this.workout().id);
-    this.store.update(this.store.cur(), (d) => toggleWarmup(d, at, index));
+  /** A set is done: rest (briefly after a warm-up set). */
+  protected rested(r: ExerciseRow, index: number) {
+    this.rest.start(r.mine[index]?.warmup ? WARMUP_REST_S : r.rest, r.opt.name);
   }
 
   protected removeExtra(r: ExerciseRow) {
