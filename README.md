@@ -50,6 +50,7 @@ Splits are defined in code in `frontend/src/app/core/splits.ts`; pick the active
   Adding one has a search box: type part of a name (accents and case are ignored) to filter the catalog, grouped by movement; if nothing fits, **+ Add "…" as your own exercise** adds what you typed.
 - **Free workouts.** At the top of the Train tab, **+ Start empty workout** asks for a name and opens an empty workout: add any exercises with the sets and reps you want; it's saved under that name to do again. **Rename** and **Delete workout** act on the one on screen; deleting only archives it, so days you logged keep its name. They behave as one more split, `custom`: a logged day stores split `custom` and the workout's id (`w-<slug>`), and its exercises are extras keyed `custom/<id>`, so sets, notes, "Last time", warm-ups and progression tips work as in any program. Synced through `GET/PUT /api/custom-workouts`.
 - **Your own split.** Settings → Workout split → **My split** (last) builds a split from scratch: add days (`d-<slug>` ids, starting with "Day 1"), and each day's exercises with their sets and reps. The Train tab then rotates through your days like any program. Days are synced through `GET/PUT /api/split-days`, exercises as extras keyed `mysplit/<day>`, logged days store split `mysplit`. Both lists share table `custom_workout` (migrations V6, V7), told apart by `kind`; each endpoint replaces only its own kind. Rules in `frontend/src/app/core/custom-workouts.ts` and `workout-choice.ts`.
+- **Rest timer.** Entering a set's reps starts a rest countdown above the tab bar (on every tab): the program's rest when the exercise tip names one ("Rest 2–3 min" → 2 min), else a usual rest for the kind of exercise (heavy barbell 3 min, dumbbells and machines 2 min, isolation 90 s), and 1 min after a warm-up. −15s / +15s / Skip adjust it; at zero it beeps and buzzes (where the phone allows). It keeps an end time, so it stays right when the phone sleeps, but it can only beep while the app is open. Rules in `core/rest.ts`, state in `core/rest-timer.service.ts`.
 - **Workout timer.** **Start workout** starts a clock on the Train tab; **Finish workout** stops it and shows the duration (e.g. "Finished in 56:12 · 17:02–17:58"), with **Resume** if you tapped it too early. Finishing within 20 seconds of starting asks whether to cancel the workout instead (this removes that day's workout and its sets), finish anyway, or keep going. The times are stored on the day (`day_log.workout_started_at` / `workout_finished_at`, migration V4) and shown in the Log.
 
 ## Progression
@@ -62,6 +63,8 @@ Every exercise card says what to lift: before you log, **Today** (from last time
 - **Per-set targets** (Warrior Shredding, NEAL full body): a reverse pyramid like `5–6 / 6–7 / 7–8` progresses each set on its own, matching your heaviest set to set 1; a pyramid that builds up like `12–15 / 8–10 / 8–10` matches your lightest set to set 1 ("Set 1: 62.5 kg (+2.5) · Set 2: 54 kg, aim for 7 …"); rest-pause like `12–15 + 4–6 ×3` (a set, then 3 mini-sets at one weight) adds weight once every part hits the top of its range.
 - **Warm-ups**: tap a set number to mark it **W**. Warm-ups are saved (`workout_set.warmup`) and shown as "+N warm-ups", but never count for "Last time" placeholders of working sets or for suggestions.
 - **How to progress** on each card explains the rule for that exercise.
+- **Deload hint** (top of the Train tab): when 3 or more lifts done in the last 3 weeks haven't beaten their earlier best estimated max (reps for body-weight work) in their last 3 sessions, it suggests a lighter week (~10% less weight or half the sets, well short of failure) and names them. **Done** or **Not now** hides it for 4 weeks on that device. Rules in `core/deload.ts`.
+- **Warm-up** on each card plans the ramp to today's working weight (the heaviest set typed so far, else last time's): barbell lifts start with the empty bar, then ~50% × 8, 70% × 5, 85% × 2; dumbbells and machines 50% × 10, 75% × 5; body-weight work needs none. Barbell lifts show the plates per side for each set and the working weight (20 kg bar; 25 down to 1.25 kg plates). **Add as warm-up sets** logs them, marked W, before your sets. Rules in `core/warmup.ts`.
 - **History** on each card (and **Strength** on the Progress tab, for any exercise you've logged) charts an exercise over 1M / 3M / 6M / 1Y / All: estimated max (Epley), heaviest set, volume (kg × reps) or best set (reps, the only one for body-weight work), with the last 5 sessions listed. Tap a point to read it. Charts are drawn by `shared/line-chart.ts` from geometry built in `core/chart.ts`.
 - **Personal records**: a 🏆 line on the card when today beats every earlier session: a heavier weight, a higher estimated max, more reps at a weight than ever at that weight or more, or (body weight) more reps. After **Finish workout** the timer card sums up the session: working sets, kg moved and the records. Rules in `core/exercise-history.ts`.
 
@@ -69,6 +72,12 @@ Every exercise card says what to lift: before you log, **Today** (from last time
 
 - **Measurements** (Progress tab): waist, chest, hips, arm, thigh and neck in cm, logged on the day shown in the header, with how to measure each, the change since your first measurement and a chart per part. They're part of the day (`measurements` in `PUT /api/days/{date}`, table `body_measurement`, migration V8). An app version that leaves `measurements` out keeps the stored ones; an empty object clears them.
 - **Progress photos**: pick a pose (front / side / back) and take or choose a photo; the phone shrinks it to 1280 px JPEG (~200 KB) before uploading, and it's stored in Postgres (`progress_photo`, at most 2 MB each and 1,000 in all). The card shows the latest photos (tap one to view or delete it) and your first and latest photo of the pose side by side. `GET /api/photos`, `GET /api/photos/{id}` (the image, cached by the phone), `POST /api/photos` (multipart: `file`, `date`, `pose`), `DELETE /api/photos/{id}`. Photos need a connection; they aren't kept offline or in the JSON backup.
+
+## Trends and weekly check-in
+
+- **Trends** (Progress tab) charts weight, calories, protein, training volume or workouts **daily, weekly or monthly** over 1M / 3M / 6M / 1Y / All. Weekly and monthly values average (weight, kcal, protein) or add up (volume, workouts); calories show the plan's current target and protein the 145 g minimum as a dashed line.
+- **Weight trend**: daily weight shows the weigh-ins as dots and a smoothed trend line (exponential average, 10% per day, so a single salty day barely moves it; a weigh-in after a gap counts for the days it stands for), next to the plan. Rules in `core/trends.ts`.
+- **Weekly check-in** (top of Progress, and a link on the Today tab on Sundays): the last 7 days' trend and change against the plan's, kcal and protein per day, weigh-ins, workouts and tennis, and what to change, following the plan's "off track" rules: too few weigh-ins, losing over 1.2 kg/week after week 2 (eat 150–200 kcal more), behind plan two weeks running (check tracking, add steps or eat 100–150 kcal less), over the kcal target, or protein under the minimum. Rules in `core/check-in.ts`.
 
 ## Log (agenda)
 
@@ -129,6 +138,10 @@ cd frontend && yarn ng test --watch=false
 ## Secrets
 
 None are in this repo. The password hash, session secret and database connection string live only in Render's environment variables and, locally, in the gitignored `.env.local` written by the Neon CLI. Your 30-day session token is stored on your phone (in the app's local storage) after you sign in. `docker-compose.yml` and `application-local.yml` contain throwaway local-only credentials.
+
+## Updates
+
+When a new version is deployed, the service worker downloads it in the background and a **New version available · Update** banner appears; tapping it switches to the new version (it also checks each time the app comes back to the foreground). See `shared/update-banner.ts`.
 
 ## Backup
 
