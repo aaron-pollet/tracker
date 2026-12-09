@@ -11,6 +11,8 @@ export const STORAGE = {
   extras: 'tracker-extras-v1',
   customWorkouts: 'tracker-custom-workouts-v1',
   splitDays: 'tracker-split-days-v1',
+  /** When the deload hint was last put away (a date). */
+  deloadDismissed: 'tracker-deload-dismissed-v1',
   auth: 'tracker-auth-v1',
   settings: 'tracker-settings-v1',
   /** Also read by the pre-paint script in index.html. */
@@ -26,6 +28,7 @@ export const LOG_KEYS = [
   STORAGE.extras,
   STORAGE.customWorkouts,
   STORAGE.splitDays,
+  STORAGE.deloadDismissed,
 ];
 
 /** The stored JSON value, or `fallback` when it's missing, unreadable or storage is blocked. */

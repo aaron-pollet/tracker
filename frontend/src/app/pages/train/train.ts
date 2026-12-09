@@ -13,6 +13,7 @@ import {
   toggleWarmup,
 } from '../../core/workout-session';
 import { AddExercise } from '../../shared/add-exercise';
+import { DeloadHint } from './deload-hint';
 import { ExerciseCard, SetInput } from './exercise-card';
 import { ExerciseRow, extraRow, programRows, RowContext, slotChoiceIds } from './exercise-row';
 import { MyWorkouts } from './my-workouts';
@@ -27,7 +28,7 @@ const perScreen = <T>(source: () => string, initial: () => T) =>
 @Component({
   selector: 'app-train',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ExerciseCard, WorkoutTimer, AddExercise, WorkoutPicker, MyWorkouts],
+  imports: [ExerciseCard, WorkoutTimer, AddExercise, WorkoutPicker, MyWorkouts, DeloadHint],
   template: `
     <app-my-workouts
       [current]="split().id === free ? workout().id : null"
@@ -44,6 +45,8 @@ const perScreen = <T>(source: () => string, initial: () => T) =>
       (picked)="pick.set($event)"
       (cleared)="clear()"
     />
+
+    <app-deload-hint />
 
     <app-workout-timer
       [split]="split()"

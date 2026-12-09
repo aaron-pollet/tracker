@@ -1221,3 +1221,11 @@ textarea.note-in {
   border-top: 0;
   padding-top: 0;
 }
+
+/* ---------- deload hint ---------- */
+.deload {
+  border-color: var(--warn);
+}
+.deload .note {
+  margin: 8px 0;
+}
