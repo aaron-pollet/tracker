@@ -27,3 +27,11 @@ services:
         generateValue: true
       - key: TRACKER_CORS_ORIGINS
         sync: false
+      # Optional, for reminders: VAPID keys (npx web-push generate-vapid-keys) and the token the
+      # reminders workflow sends (openssl rand -hex 32; also a GitHub Actions secret).
+      - key: TRACKER_PUSH_PUBLIC_KEY
+        sync: false
+      - key: TRACKER_PUSH_PRIVATE_KEY
+        sync: false
+      - key: TRACKER_CRON_TOKEN
+        sync: false

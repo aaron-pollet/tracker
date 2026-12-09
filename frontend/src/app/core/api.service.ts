@@ -4,6 +4,7 @@ import { Observable } from 'rxjs';
 import type { BuiltKind, CustomWorkout } from './custom-workouts';
 import { Day } from './day.model';
 import type { ExtraExercise } from './exercises';
+import type { Reminders } from './reminders';
 import { SettingsService } from './settings.service';
 
 @Injectable({ providedIn: 'root' })
@@ -52,6 +53,33 @@ export class ApiService {
   /** Replaces that whole list on the server. */
   putBuilt(kind: BuiltKind, workouts: CustomWorkouts): Observable<CustomWorkouts> {
     return this.http.put<CustomWorkouts>(this.url(BUILT_PATH[kind]), workouts);
+  }
+
+  /** The server's public key for push; empty when the server has no push keys. */
+  pushKey(): Observable<{ publicKey: string }> {
+    return this.http.get<{ publicKey: string }>(this.url('/api/push/key'));
+  }
+
+  /** Registers this phone for push (`appUrl` is opened when a notification is tapped). */
+  subscribePush(sub: PushSubscriptionJSON, appUrl: string): Observable<void> {
+    return this.http.put<void>(this.url('/api/push/subscription'), { ...sub, appUrl });
+  }
+
+  unsubscribePush(endpoint: string): Observable<void> {
+    return this.http.delete<void>(this.url('/api/push/subscription'), { body: { endpoint } });
+  }
+
+  /** Sends a test notification to every registered phone. */
+  testPush(): Observable<{ sent: number }> {
+    return this.http.post<{ sent: number }>(this.url('/api/push/test'), {});
+  }
+
+  getReminders(): Observable<Reminders> {
+    return this.http.get<Reminders>(this.url('/api/reminders'));
+  }
+
+  putReminders(r: Reminders): Observable<Reminders> {
+    return this.http.put<Reminders>(this.url('/api/reminders'), r);
   }
 
   /** Replaces all notes on the server. */

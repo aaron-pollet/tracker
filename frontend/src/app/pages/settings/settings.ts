@@ -6,13 +6,14 @@ import { SettingsService } from '../../core/settings.service';
 import { Split, SPLITS } from '../../core/splits';
 import { THEMES, ThemeService } from '../../core/theme.service';
 import { TrackerStore } from '../../core/tracker.store';
+import { RemindersCard } from './reminders-card';
 import { SplitBuilder } from './split-builder';
 
 /** The Settings tab: split, appearance, account, server and backups. */
 @Component({
   selector: 'app-settings',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [SplitBuilder],
+  imports: [SplitBuilder, RemindersCard],
   template: `
     <section class="card">
       <h2><span>Workout split</span><span>active</span></h2>
@@ -45,6 +46,8 @@ import { SplitBuilder } from './split-builder';
     @if (store.activeSplitId() === own) {
       <app-split-builder />
     }
+
+    <app-reminders-card />
 
     <section class="card">
       <h2><span>Appearance</span></h2>

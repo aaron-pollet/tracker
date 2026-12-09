@@ -1170,3 +1170,25 @@ textarea.note-in {
 [data-theme='neon'] .tabs a.active svg {
   filter: drop-shadow(0 0 6px rgba(255, 79, 163, 0.7));
 }
+
+/* ---------- reminders ---------- */
+.reminders {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.reminders h2 {
+  margin-bottom: 0;
+}
+.rem-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.rem-row small {
+  display: block;
+}
+.rem-time {
+  width: 110px;
+}

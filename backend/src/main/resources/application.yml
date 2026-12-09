@@ -7,6 +7,9 @@
 #   TRACKER_SESSION_SECRET      signs session tokens, at least 32 chars (openssl rand -hex 32); rotate it to sign out everywhere
 #   TRACKER_API_TOKEN           optional static token, for local development only: leave it unset in production
 #   TRACKER_CORS_ORIGINS        e.g. https://<github-user>.github.io
+#   TRACKER_PUSH_PUBLIC_KEY     optional, VAPID keys for reminders (npx web-push generate-vapid-keys)
+#   TRACKER_PUSH_PRIVATE_KEY
+#   TRACKER_CRON_TOKEN          optional, shared with the reminders workflow (openssl rand -hex 32)
 spring:
   application:
     name: tracker
@@ -38,6 +41,11 @@ tracker:
   api-token: ${TRACKER_API_TOKEN:}
   session-secret: ${TRACKER_SESSION_SECRET:}
   session-days: 30
+  # Reminders (all optional; without them reminders are off). VAPID keys: npx web-push generate-vapid-keys
+  cron-token: ${TRACKER_CRON_TOKEN:}
+  push:
+    public-key: ${TRACKER_PUSH_PUBLIC_KEY:}
+    private-key: ${TRACKER_PUSH_PRIVATE_KEY:}
   login:
     email: ${TRACKER_LOGIN_EMAIL:}
     password-hash: ${TRACKER_PASSWORD_HASH:}
