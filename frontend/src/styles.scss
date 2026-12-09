@@ -1456,3 +1456,25 @@ app-shell:has(.rest-bar) main {
   gap: 10px;
   border-color: var(--accent);
 }
+
+/* ---------- reminders ---------- */
+.reminders {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.reminders h2 {
+  margin-bottom: 0;
+}
+.rem-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.rem-row small {
+  display: block;
+}
+.rem-time {
+  width: 110px;
+}

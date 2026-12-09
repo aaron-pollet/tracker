@@ -1,0 +1,33 @@
+# Wakes the API every half hour in the daytime so it can send the reminders that fell due
+# (Render's free plan sleeps, so the API can't keep its own clock). Needs, under
+# Settings → Secrets and variables → Actions:
+#   secret   TRACKER_CRON_TOKEN  the same value as TRACKER_CRON_TOKEN on Render
+#   variable TRACKER_API_URL     e.g. https://tracker-api-h1lg.onrender.com
+# Without them it does nothing. GitHub may start scheduled runs some minutes late.
+name: Reminders
+
+on:
+  schedule:
+    # 05:00–21:30 UTC: covers morning to evening in Europe. Each run wakes Render and Neon briefly.
+    - cron: '0,30 5-21 * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  send:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Send due reminders
+        env:
+          TOKEN: ${{ secrets.TRACKER_CRON_TOKEN }}
+          API: ${{ vars.TRACKER_API_URL }}
+        run: |
+          if [ -z "$TOKEN" ] || [ -z "$API" ]; then
+            echo "Reminders aren't set up (TRACKER_CRON_TOKEN / TRACKER_API_URL); skipping."
+            exit 0
+          fi
+          # The first try may hit a sleeping server: retry while it wakes up.
+          curl --fail --silent --show-error --retry 4 --retry-delay 20 --retry-all-errors --max-time 90 \
+            -X POST -H "X-Cron-Token: $TOKEN" "$API/cron/reminders"

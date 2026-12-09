@@ -92,6 +92,19 @@ The **Log** tab shows a month calendar with a dot per day for a workout, food, a
 
 Settings → Appearance: **System** (follows the phone), **Light**, **Dark** or **Neon**, an original retro-sunset theme (deep purple, hot pink and teal with soft glows). Saved per device. Themes are `data-theme` values on `<html>`: colour tokens at the top of `frontend/src/styles.scss`, Neon's extra effects at the end.
 
+## Reminders
+
+Push notifications for the morning weigh-in, your workout days and the Sunday check-in. Turn them on per phone under Settings → Reminders; times are stored in your phone's time zone. A reminder is skipped when you already logged it (weight entered, workout done).
+
+- **How it's sent.** The backend (`reminders` package) encrypts Web Push messages itself (RFC 8291 + VAPID, JDK crypto only; `WebPushCrypto`). Render's free plan sleeps, so `.github/workflows/reminders.yml` calls `POST /cron/reminders` every 30 minutes from 5:00 to 21:30 UTC (6:00–22:30 Belgian time in winter, 7:00–23:30 in summer); each call sends what fell due since the last one (catching up at most 2 hours). Reminders can therefore arrive up to about 30 minutes late. Each call wakes Render and Neon for a minute, which uses some of their free hours.
+- **iPhone:** notifications only work in the app added to the Home Screen (Safari → Share → Add to Home Screen), iOS 16.4 or later.
+- **One-time setup:**
+  1. Make VAPID keys: `npx web-push generate-vapid-keys`. In Render set `TRACKER_PUSH_PUBLIC_KEY` and `TRACKER_PUSH_PRIVATE_KEY` to them.
+  2. Make a cron token: `openssl rand -hex 32`. Set it as `TRACKER_CRON_TOKEN` in Render, and as the repository secret `TRACKER_CRON_TOKEN` on GitHub (Settings → Secrets and variables → Actions).
+  3. Add the repository variable `TRACKER_API_URL` = `https://tracker-api-h1lg.onrender.com`.
+  Without these the card says the server isn't set up, `/cron/reminders` answers 404 and the workflow skips itself.
+- **API.** `GET /api/push/key`, `PUT|DELETE /api/push/subscription`, `POST /api/push/test`, `GET|PUT /api/reminders`. Tables: `push_subscription`, `reminder_settings`. Subscriptions the push service reports as gone are deleted.
+
 ## Local development
 
 Requires JDK 25, Node 24 (`frontend/.nvmrc`), yarn, and Docker.
@@ -142,7 +155,7 @@ cd frontend && yarn ng test --watch=false
 
 ## Secrets
 
-None are in this repo. The password hash, session secret and database connection string live only in Render's environment variables and, locally, in the gitignored `.env.local` written by the Neon CLI. Your 30-day session token is stored on your phone (in the app's local storage) after you sign in. `docker-compose.yml` and `application-local.yml` contain throwaway local-only credentials.
+None are in this repo. The password hash, session secret, push keys, cron token and database connection string live only in Render's environment variables and, locally, in the gitignored `.env.local` written by the Neon CLI. Your 30-day session token is stored on your phone (in the app's local storage) after you sign in. `docker-compose.yml` and `application-local.yml` contain throwaway local-only credentials.
 
 ## Updates
 
