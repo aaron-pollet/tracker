@@ -39,8 +39,12 @@ export interface CheckIn {
   advice: string[];
 }
 
-/** The check-in for the 7 days ending on `today`. */
-export function weeklyCheckIn(days: Days, today: string): CheckIn {
+/** The check-in for the 7 days ending on `today`, against today's kcal target (the plan's unless given). */
+export function weeklyCheckIn(
+  days: Days,
+  today: string,
+  kcalTarget = targetFor(today).kcal,
+): CheckIn {
   const from = addDays(today, -6);
   const week = Array.from({ length: 7 }, (_, i) => days[addDays(from, i)]).filter((d) => !!d);
   const fed = week.filter((d) => d.foods.length).map((d) => totals(d.foods));
@@ -57,7 +61,7 @@ export function weeklyCheckIn(days: Days, today: string): CheckIn {
     change: trend !== null && before !== null ? Math.round((trend - before) * 10) / 10 : null,
     planned: Math.round((t.expected - lastWeek.expected) * 10) / 10,
     kcal: mean(fed.map((x) => x.kcal)),
-    kcalTarget: t.kcal,
+    kcalTarget,
     protein: mean(fed.map((x) => x.p)),
     workouts: week.filter(workoutDone).length,
     tennis: week.filter((d) => d.tennis).length,

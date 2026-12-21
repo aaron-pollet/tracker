@@ -47,7 +47,10 @@ import { TrackerStore } from '../../core/tracker.store';
 })
 export class CheckInCard {
   private readonly store = inject(TrackerStore);
-  protected readonly check = computed(() => weeklyCheckIn(this.store.days(), this.store.today()));
+  protected readonly check = computed(() => {
+    const today = this.store.today();
+    return weeklyCheckIn(this.store.days(), today, this.store.target(today).kcal);
+  });
   protected readonly day = fmtShort;
   protected readonly round = Math.round;
   protected signed(n: number) {

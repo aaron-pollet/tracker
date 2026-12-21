@@ -10,14 +10,17 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-/** Synced app preferences. Currently just the active workout split. */
+/** Synced app preferences: the active workout split and how the daily calorie target is set. */
 @RestController
 @RequestMapping("/api/settings")
 public class SettingsController {
 
     static final String ACTIVE_SPLIT = "active_split";
+    static final String KCAL_MODE = "kcal_mode";
 
-    public record SettingsDto(@Pattern(regexp = Ids.ID) String activeSplit) {
+    /** {@code kcalMode}: "plan" (the plan's weekly targets) or "adaptive" (estimated from your own data). */
+    public record SettingsDto(@Pattern(regexp = Ids.ID) String activeSplit,
+                              @Pattern(regexp = "plan|adaptive") String kcalMode) {
     }
 
     private final AppSettingRepository repo;
@@ -29,18 +32,28 @@ public class SettingsController {
     @GetMapping
     @Transactional(readOnly = true)
     public SettingsDto get() {
-        return new SettingsDto(repo.findById(ACTIVE_SPLIT).map(AppSetting::getValue).orElse(null));
+        return new SettingsDto(read(ACTIVE_SPLIT), read(KCAL_MODE));
     }
 
     /** Fields left null are not changed. */
     @PutMapping
     @Transactional
     public SettingsDto put(@Valid @RequestBody SettingsDto body) {
-        if (body.activeSplit() != null) {
-            AppSetting s = repo.findById(ACTIVE_SPLIT).orElseGet(() -> new AppSetting(ACTIVE_SPLIT));
-            s.setValue(body.activeSplit());
-            repo.save(s);
-        }
+        write(ACTIVE_SPLIT, body.activeSplit());
+        write(KCAL_MODE, body.kcalMode());
         return get();
+    }
+
+    private String read(String name) {
+        return repo.findById(name).map(AppSetting::getValue).orElse(null);
+    }
+
+    private void write(String name, String value) {
+        if (value == null) {
+            return;
+        }
+        AppSetting s = repo.findById(name).orElseGet(() -> new AppSetting(name));
+        s.setValue(value);
+        repo.save(s);
     }
 }

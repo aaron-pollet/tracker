@@ -128,12 +128,12 @@ export function grouped(
 const planLine = (): ChartValue[] =>
   EXPECTED.map((value, i) => ({ date: addDays(START, i * 7), value }));
 
-/** What the Trends chart draws for a metric, grain and window. */
+/** What the Trends chart draws for a metric, grain and window; `kcalTarget` is the target line (plan's if absent). */
 export function trendSpec(
   days: Days,
   metric: TrendMetric,
   grain: Grain,
-  window: { from: string; to: string },
+  window: { from: string; to: string; kcalTarget?: number },
 ): ChartSpec {
   const { from, to } = window;
   // Grouped bars start at their week or month, which can be before `from`.
@@ -160,16 +160,13 @@ export function trendSpec(
     to: grain === 'day' ? to : addDays(to, barDays - 1),
     fromZero: true,
     series: [{ style: 'bars', barDays, values }],
-    reference: referenceFor(metric, to),
+    reference: referenceFor(metric, window.kcalTarget ?? targetFor(to).kcal),
   };
 }
 
-/** The target line: the plan's kcal for today, or the protein floor. */
-function referenceFor(metric: TrendMetric, today: string): ChartSpec['reference'] {
-  if (metric === 'kcal') {
-    const kcal = targetFor(today).kcal;
-    return { value: kcal, label: `target ${kcal}` };
-  }
+/** The target line: today's kcal target, or the protein floor. */
+function referenceFor(metric: TrendMetric, kcal: number): ChartSpec['reference'] {
+  if (metric === 'kcal') return { value: kcal, label: `target ${kcal}` };
   if (metric === 'protein') return { value: PROTEIN_FLOOR, label: `min ${PROTEIN_FLOOR} g` };
   return null;
 }

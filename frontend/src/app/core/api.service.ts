@@ -6,6 +6,7 @@ import type { BuiltKind, CustomWorkout } from './custom-workouts';
 import { Day } from './day.model';
 import type { ExtraExercise } from './exercises';
 import type { SavedMeal } from './meals';
+import type { HealthStatus } from './health-import';
 import type { Reminders } from './reminders';
 import { SettingsService } from './settings.service';
 
@@ -84,6 +85,25 @@ export class ApiService {
     return this.http.put<Reminders>(this.url('/api/reminders'), r);
   }
 
+  /** Whether the Apple Health Shortcut has a key, and its last import. */
+  getHealth(): Observable<HealthStatus> {
+    return this.http.get<HealthStatus>(this.url('/api/health'));
+  }
+
+  /** A new key for the Shortcut (shown once); the old one stops working. */
+  newHealthKey(): Observable<{ key: string }> {
+    return this.http.post<{ key: string }>(this.url('/api/health/key'), {});
+  }
+
+  revokeHealthKey(): Observable<void> {
+    return this.http.delete<void>(this.url('/api/health/key'));
+  }
+
+  /** Where the Shortcut sends its numbers (outside /api: it signs in with its key instead). */
+  healthImportUrl(): string {
+    return this.url('/import/health');
+  }
+
   getMeals(): Observable<Meals> {
     return this.http.get<Meals>(this.url('/api/meals'));
   }
@@ -123,9 +143,10 @@ export class ApiService {
   }
 }
 
-/** Synced app preferences; mirrors the backend's SettingsDto. */
+/** Synced app preferences; mirrors the backend's SettingsDto. A field left out is not changed. */
 export interface Prefs {
-  activeSplit: string | null;
+  activeSplit?: string | null;
+  kcalMode?: string | null;
 }
 
 /** Standing notes on exercises, keyed "split/workout/slot"; mirrors the backend's NotesDto. */

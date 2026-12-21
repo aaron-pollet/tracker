@@ -32,12 +32,15 @@ export const GOAL_W = 82.8;
 export const START_W = 105.0;
 export const MAINT_AFTER: Kcal = 2600;
 export const PROTEIN_FLOOR = 145;
+/** The plan never goes below this many kcal a day, whatever sets the target. */
+export const KCAL_FLOOR = 1800;
 export const WEEKS = KCAL.length;
 
 /** The plan's numbers for one date. */
 export interface Target {
   week: number;
-  kcal: Kcal;
+  /** A plan target, or the adaptive one (see adaptive.ts). */
+  kcal: number;
   expected: number;
   pre?: boolean;
   done?: boolean;
@@ -54,11 +57,25 @@ export function targetFor(s: string): Target {
   return { week: w + 1, kcal: KCAL[w], expected: EXPECTED[w] };
 }
 
-/** Grams of protein, fat and carbs for a kcal target. */
-export const macrosFor = (kcal: Kcal) => {
-  const [protein, fat, carbs] = MACROS[kcal];
-  return { protein, fat, carbs };
-};
+const KCAL_PER_G = { protein: 4, carbs: 4, fat: 9 };
+
+/**
+ * Grams of protein, fat and carbs for a kcal target: the plan's split, or for any other target (adaptive) the
+ * nearest plan target's protein and fat with carbs filling the rest.
+ */
+export function macrosFor(kcal: number) {
+  const known = MACROS[kcal as Kcal];
+  if (known) {
+    const [protein, fat, carbs] = known;
+    return { protein, fat, carbs };
+  }
+  const nearest = (Object.keys(MACROS).map(Number) as Kcal[]).reduce((a, b) =>
+    Math.abs(b - kcal) < Math.abs(a - kcal) ? b : a,
+  );
+  const [protein, fat] = MACROS[nearest];
+  const carbs = (kcal - protein * KCAL_PER_G.protein - fat * KCAL_PER_G.fat) / KCAL_PER_G.carbs;
+  return { protein, fat, carbs: Math.max(0, Math.round(carbs)) };
+}
 
 /** How a number compares with the plan, as a colour: good, warn or bad. */
 export type PlanStatus = 'good' | 'warn' | 'bad';

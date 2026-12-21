@@ -84,6 +84,7 @@ export class Trends {
     return trendSpec(this.store.days(), this.metric(), this.grain(), {
       from: rangeStart(this.range(), today, this.earliest()),
       to: today,
+      kcalTarget: this.store.target(today).kcal,
     });
   });
   protected readonly label = computed(

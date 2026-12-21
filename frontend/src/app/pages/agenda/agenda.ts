@@ -4,7 +4,6 @@ import { calendarDay, monthGrid, monthStats, summarize } from '../../core/agenda
 import { addMonths, fmtDay, fmtMonth, fromStr } from '../../core/dates';
 import { emptyDay } from '../../core/day.model';
 import { r0 } from '../../core/day-math';
-import { targetFor } from '../../core/plan';
 import { TrackerStore } from '../../core/tracker.store';
 
 const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
@@ -174,7 +173,7 @@ export class Agenda {
   });
 
   protected target(date: string) {
-    return targetFor(date).kcal;
+    return this.store.target(date).kcal;
   }
 
   protected shiftMonth(n: number) {

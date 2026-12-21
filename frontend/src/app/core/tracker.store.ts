@@ -1,6 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { computed, DestroyRef, inject, Injectable, signal } from '@angular/core';
 import { firstValueFrom, Observable, timeout } from 'rxjs';
+import { Adaptive, adaptiveTarget, isKcalMode, KcalMode, targetOn } from './adaptive';
 import { ApiService } from './api.service';
 import { AuthService } from './auth.service';
 import { backupJson, parseBackup } from './backup';
@@ -35,6 +36,7 @@ import {
 } from './exercises';
 import { LocalDoc } from './local-doc';
 import { cleanMeals, MEALS_MAX, newMeal, SavedMeal } from './meals';
+import { Target } from './plan';
 import { SettingsService } from './settings.service';
 import { DEFAULT_SPLIT, findSplit, Split } from './splits';
 
@@ -101,6 +103,14 @@ export class TrackerStore {
   );
   readonly activeSplitId = this.splitDoc.value.asReadonly();
   readonly activeSplit = computed(() => this.splitFor(this.activeSplitId()));
+
+  /** How the daily kcal target is set: the plan's numbers or the adaptive estimate. */
+  private readonly kcalModeDoc = new LocalDoc<KcalMode>(STORAGE.kcalMode, 'kcalMode', (raw) =>
+    isKcalMode(raw) ? raw : 'plan',
+  );
+  readonly kcalMode = this.kcalModeDoc.value.asReadonly();
+  /** The adaptive estimate as of today (also shown in plan mode, as a second opinion). */
+  readonly adaptive = computed<Adaptive>(() => adaptiveTarget(this.days(), this.today()));
 
   /** Standing notes on exercises ("split/workout/slot" -> text). */
   private readonly notesDoc = new LocalDoc(STORAGE.notes, 'notes', cleanNotes);
@@ -232,6 +242,17 @@ export class TrackerStore {
     }
     this.splitDoc.change(id);
     this.pushSplit();
+  }
+
+  /** The targets for a date, by the chosen kcal mode. */
+  target(date: string): Target {
+    return targetOn(date, this.today(), this.kcalMode(), this.adaptive());
+  }
+
+  setKcalMode(mode: KcalMode) {
+    if (mode === this.kcalMode()) return;
+    this.kcalModeDoc.change(mode);
+    this.pushKcalMode();
   }
 
   /** Sets or (with empty text) removes the note on one exercise slot. */
@@ -367,6 +388,10 @@ export class TrackerStore {
     return this.pushDoc(this.splitDoc, (activeSplit) => this.api.putPrefs({ activeSplit }));
   }
 
+  private pushKcalMode() {
+    return this.pushDoc(this.kcalModeDoc, (kcalMode) => this.api.putPrefs({ kcalMode }));
+  }
+
   private pushNotes() {
     return this.pushDoc(this.notesDoc, (notes) => this.api.putNotes({ notes }));
   }
@@ -454,6 +479,7 @@ export class TrackerStore {
     const pushed = await Promise.all([
       ...Object.keys(this.dirty).map((s) => this.flush(s)),
       this.pushSplit(),
+      this.pushKcalMode(),
       this.pushNotes(),
       this.pushExtras(),
       this.pushBuilt('free'),
@@ -474,6 +500,7 @@ export class TrackerStore {
       ]);
       // No split chosen on the server yet: keep this device's.
       if (isActiveSplitId(prefs?.activeSplit)) this.splitDoc.pull(prefs.activeSplit);
+      if (isKcalMode(prefs?.kcalMode)) this.kcalModeDoc.pull(prefs.kcalMode);
       this.notesDoc.pull(notes?.notes);
       this.extrasDoc.pull(extras?.extras);
       this.builtDocs.free.pull(free?.workouts);

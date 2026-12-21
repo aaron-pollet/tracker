@@ -9,9 +9,8 @@ import {
 } from '@angular/core';
 import { fmtShort } from '../../core/dates';
 import { r0, recentFoods, totals } from '../../core/day-math';
-import { Food as FoodItem, FOOD_NAME_MAX } from '../../core/day.model';
+import { Food as FoodItem, FOOD_NAME_MAX, ownFoods } from '../../core/day.model';
 import { FoodFields, parseFood } from '../../core/food-entry';
-import { targetFor } from '../../core/plan';
 import { TrackerStore } from '../../core/tracker.store';
 import { Meter } from '../../shared/meter';
 import { BarcodeScan } from './barcode-scan';
@@ -30,6 +29,12 @@ import { SaveMeal } from './save-meal';
       </h2>
       <app-meter [value]="tot().kcal" [target]="t().kcal" />
       <p class="note mt8">P {{ r0(tot().p) }} g · C {{ r0(tot().c) }} g · F {{ r0(tot().f) }} g</p>
+      @if (imported()) {
+        <p class="note mt8">
+          This day's food comes from Cronometer through Apple Health. Log food there: anything added
+          here counts on top.
+        </p>
+      }
     </section>
 
     <section class="card">
@@ -95,18 +100,24 @@ import { SaveMeal } from './save-meal';
                 >
               </div>
               <span class="kc">{{ r0(item.kcal) }}</span>
-              <button
-                class="del"
-                type="button"
-                (click)="remove($index)"
-                [attr.aria-label]="'Remove ' + item.name"
-              >
-                &times;
-              </button>
+              @if (item.imported) {
+                <span class="pill" title="Imported from Apple Health">Health</span>
+              } @else {
+                <button
+                  class="del"
+                  type="button"
+                  (click)="remove($index)"
+                  [attr.aria-label]="'Remove ' + item.name"
+                >
+                  &times;
+                </button>
+              }
             </li>
           }
         </ul>
-        <app-save-meal [foods]="d().foods" />
+        @if (own().length) {
+          <app-save-meal [foods]="own()" />
+        }
       } @else {
         <p class="note m0">Nothing logged yet for this day.</p>
       }
@@ -121,7 +132,10 @@ export class Food {
   private readonly nameInput = viewChild.required<ElementRef<HTMLInputElement>>('name');
 
   protected readonly d = this.store.curDay;
-  protected readonly t = computed(() => targetFor(this.store.cur()));
+  protected readonly t = computed(() => this.store.target(this.store.cur()));
+  /** Food logged in the app; imported totals can't be saved as a meal or removed here. */
+  protected readonly own = computed(() => ownFoods(this.d().foods));
+  protected readonly imported = computed(() => this.d().foods.some((f) => f.imported));
   protected readonly tot = computed(() => totals(this.d().foods));
   protected readonly recent = computed(() => recentFoods(this.store.days()));
   /** Why the last "Add" didn't add anything. */
