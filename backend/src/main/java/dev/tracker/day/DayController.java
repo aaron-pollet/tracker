@@ -63,7 +63,8 @@ public class DayController {
                 .toList();
         DayService.Workout w = d.workout();
         DayDto.Workout workout = w == null ? null : new DayDto.Workout(w.split(), w.type(),
-                mapSets(w.sets(), s -> new DayDto.SetEntry(s.kg(), s.reps(), s.warmup())), w.startedAt(), w.finishedAt());
+                mapSets(w.sets(), s -> new DayDto.SetEntry(s.kg(), s.reps(), s.warmup(), s.pending())),
+                w.startedAt(), w.finishedAt());
         return new DayDto(d.date(), d.weight(), d.weightImported(), d.tennis(), foods, workout, d.measurements());
     }
 
@@ -74,7 +75,8 @@ public class DayController {
         DayDto.Workout w = d.workout();
         DayService.Workout workout = w == null ? null : new DayService.Workout(w.split(), w.type(),
                 mapSets(w.sets(), s -> s == null ? null
-                        : new DayService.SetEntry(s.kg(), s.reps(), Boolean.TRUE.equals(s.warmup()))),
+                        : new DayService.SetEntry(s.kg(), s.reps(), Boolean.TRUE.equals(s.warmup()),
+                                Boolean.TRUE.equals(s.pending()))),
                 w.startedAt(), w.finishedAt());
         // weightImported is the server's to decide (see DayService.put).
         return new DayService.Day(d.date(), d.weight(), false, d.tennis(), foods, workout, d.measurements());

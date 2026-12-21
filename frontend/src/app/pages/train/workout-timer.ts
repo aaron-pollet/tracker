@@ -21,6 +21,7 @@ import {
   isWorkout,
   resumeTimer,
   startTimer,
+  untickedSets,
   workoutTimer,
 } from '../../core/workout-session';
 
@@ -157,7 +158,17 @@ export class WorkoutTimer {
     this.chosen.emit(type);
   }
 
+  /** Finishes the workout; asks first when some sets aren't ticked off, as they won't count. */
   protected finish() {
+    const open = untickedSets(this.session());
+    if (
+      open &&
+      !confirm(
+        `${open} set${open === 1 ? " isn't" : "s aren't"} ticked off and won't count. Finish anyway?`,
+      )
+    ) {
+      return;
+    }
     this.now.set(Date.now());
     const t = this.timer();
     if (t.state === 'running' && t.elapsedMs < CANCEL_WINDOW_MS) {

@@ -81,12 +81,15 @@ export function warmupSets(work: number, kind: LoadKind): SetEntry[] {
   return out.map((x) => ({ ...x, warmup: true }));
 }
 
-/** The weight to warm up for: today's heaviest working set so far, else last time's. */
+/**
+ * The weight to warm up for: today's heaviest working set so far, ticked off or only typed in (you type the
+ * weight before you lift it), else last time's.
+ */
 export function workingWeight(today: SetEntry[], last: SetEntry[] | null): number | null {
-  const kgs = (sets: SetEntry[]) => workingSets(sets).flatMap((x) => (x.kg != null ? [x.kg] : []));
-  const mine = kgs(today);
+  const kgs = (sets: SetEntry[]) => sets.flatMap((x) => (x.kg != null ? [x.kg] : []));
+  const mine = kgs(today.filter((x) => !x.warmup));
   if (mine.length) return Math.max(...mine);
-  const before = kgs(last ?? []);
+  const before = kgs(workingSets(last ?? []));
   return before.length ? Math.max(...before) : null;
 }
 

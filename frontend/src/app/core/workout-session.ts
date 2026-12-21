@@ -1,4 +1,4 @@
-import { clock, filled, timeOfDay } from './day-math';
+import { clock, filled, ticked, timeOfDay } from './day-math';
 import { Day, MAX_SETS, SetEntry, Workout } from './day.model';
 
 /**
@@ -93,7 +93,10 @@ function setsFor(d: Day, at: SetTarget, index: number): SetEntry[] {
 /** An edit to one exercise's sets, applied where the screen says they're logged (a command). */
 export type SetEdit = (d: Day, at: SetTarget) => void;
 
-/** Logs one value of one set. */
+/**
+ * Logs one value of one set. A set typed into from empty waits for its tick (pending); fixing a value of a set
+ * already ticked off keeps the tick.
+ */
 export function enterSet(
   d: Day,
   at: SetTarget,
@@ -101,8 +104,41 @@ export function enterSet(
   field: 'kg' | 'reps',
   value: number | null,
 ) {
-  setsFor(d, at, index)[index][field] = value;
+  const set = setsFor(d, at, index)[index];
+  const wasEmpty = !filled(set);
+  set[field] = value;
+  if (!filled(set)) delete set.pending;
+  else if (wasEmpty) set.pending = true;
 }
+
+/** Last time's matching set: shown as the placeholder of an empty row. */
+export interface Suggested {
+  kg: number | null;
+  reps: number | null;
+}
+
+/**
+ * Ticks a set off (it counts from then on) or un-ticks it. Ticking takes last time's value for each box left
+ * empty; what you typed stays as typed. Nothing typed and nothing to take: it can't be ticked.
+ */
+export function toggleTick(d: Day, at: SetTarget, index: number, suggested?: Suggested) {
+  const set = setsFor(d, at, index)[index];
+  if (ticked(set)) {
+    set.pending = true;
+    return;
+  }
+  set.kg ??= suggested?.kg ?? null;
+  set.reps ??= suggested?.reps ?? null;
+  if (filled(set)) delete set.pending;
+}
+
+/** How many sets have something typed in but aren't ticked off: they won't count. */
+export const untickedSets = (w: Workout | null | undefined): number =>
+  w
+    ? Object.values(w.sets)
+        .flat()
+        .filter((x) => filled(x) && !ticked(x)).length
+    : 0;
 
 /** Marks a set as a warm-up, or back as a working set. */
 export function toggleWarmup(d: Day, at: SetTarget, index: number) {
@@ -111,11 +147,19 @@ export function toggleWarmup(d: Day, at: SetTarget, index: number) {
   else set.warmup = true;
 }
 
-/** Puts warm-up sets before the exercise's logged sets (empty rows dropped, at most MAX_SETS in all). */
+/**
+ * Puts warm-up sets before the exercise's logged sets (empty rows dropped, at most MAX_SETS in all). They are
+ * the plan, not done yet: each waits for its tick.
+ */
 export function addWarmups(d: Day, at: SetTarget, warmups: SetEntry[]) {
   const w = useWorkout(d, at.split, at.type, true);
   const logged = setsFor(d, at, 0).filter(filled);
-  const ramp = warmups.map((x): SetEntry => ({ kg: x.kg, reps: x.reps, warmup: true }));
+  const ramp = warmups.map((x): SetEntry => ({
+    kg: x.kg,
+    reps: x.reps,
+    warmup: true,
+    pending: true,
+  }));
   w.sets[at.exerciseId] = [...ramp, ...logged].slice(0, MAX_SETS);
 }
 

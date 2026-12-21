@@ -17,6 +17,11 @@ export interface SetEntry {
   reps: number | null;
   /** A warm-up: logged, but left out of "last time" and progression. Absent on working sets. */
   warmup?: true;
+  /**
+   * Typed in but not ticked off yet: kept, but it doesn't count anywhere. Absent once ticked, and on every set
+   * logged before sets had a tick, so those still count.
+   */
+  pending?: true;
 }
 
 export interface Workout {
@@ -138,6 +143,7 @@ function toSet(raw: unknown): SetEntry {
   const s = loose(raw);
   const set: SetEntry = { kg: toNumber(s['kg']), reps: toNumber(s['reps']) };
   if (s['warmup'] === true) set.warmup = true;
+  if (s['pending'] === true) set.pending = true;
   return set;
 }
 

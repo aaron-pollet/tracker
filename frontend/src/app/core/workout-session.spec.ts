@@ -1,4 +1,4 @@
-import { lastSets, lastSetsLabel } from './day-math';
+import { lastSets, lastSetsLabel, ticked, workoutDone } from './day-math';
 import { Day, Days, emptyDay } from './day.model';
 import { searchCatalog } from './exercises';
 import {
@@ -7,7 +7,9 @@ import {
   finishTimer,
   resumeTimer,
   startTimer,
+  toggleTick,
   toggleWarmup,
+  untickedSets,
   workoutTimer,
 } from './workout-session';
 
@@ -72,12 +74,76 @@ describe('set entry', () => {
     const d = dayWith((d) => enterSet(d, squat, 0, 'kg', 80));
     enterSet(d, squat, 2, 'reps', 5);
     expect(d.workout!.sets['squat']).toEqual([
-      { kg: 80, reps: null },
+      { kg: 80, reps: null, pending: true },
       { kg: null, reps: null },
-      { kg: null, reps: 5 },
+      { kg: null, reps: 5, pending: true },
     ]);
     enterSet(d, { ...squat, exerciseId: 'legpress' }, 0, 'kg', 150);
     expect(Object.keys(d.workout!.sets)).toEqual(['legpress']);
+  });
+
+  it('counts a set only once it is ticked off', () => {
+    const d = dayWith((d) => enterSet(d, squat, 0, 'kg', 80));
+    enterSet(d, squat, 0, 'reps', 5);
+    const set = () => d.workout!.sets['squat'][0];
+    expect(ticked(set())).toBe(false);
+    expect(workoutDone(d)).toBe(false);
+    expect(untickedSets(d.workout)).toBe(1);
+
+    toggleTick(d, squat, 0);
+    expect(set()).toEqual({ kg: 80, reps: 5 });
+    expect(workoutDone(d)).toBe(true);
+    expect(untickedSets(d.workout)).toBe(0);
+
+    // Fixing a typo keeps the tick; taking the tick back stops it counting.
+    enterSet(d, squat, 0, 'reps', 6);
+    expect(ticked(set())).toBe(true);
+    toggleTick(d, squat, 0);
+    expect(ticked(set())).toBe(false);
+  });
+
+  it('cannot tick a set with nothing typed in, and clearing a set drops its pending mark', () => {
+    const d = emptyDay('2026-12-07');
+    toggleTick(d, squat, 0);
+    expect(d.workout!.sets['squat'][0]).toEqual({ kg: null, reps: null });
+    enterSet(d, squat, 0, 'kg', 80);
+    enterSet(d, squat, 0, 'kg', null);
+    expect(d.workout!.sets['squat'][0]).toEqual({ kg: null, reps: null });
+  });
+
+  it("takes last time's values for the boxes left empty when ticking, keeping what was typed", () => {
+    const last = { kg: 80, reps: 5 };
+    const empty = emptyDay('2026-12-07');
+    toggleTick(empty, squat, 0, last);
+    expect(empty.workout!.sets['squat'][0]).toEqual({ kg: 80, reps: 5 });
+
+    const typed = dayWith((d) => enterSet(d, squat, 0, 'kg', 82.5));
+    toggleTick(typed, squat, 0, last);
+    expect(typed.workout!.sets['squat'][0]).toEqual({ kg: 82.5, reps: 5 });
+
+    // Taking the tick back keeps the values; body-weight work has only reps to take.
+    toggleTick(typed, squat, 0, last);
+    expect(typed.workout!.sets['squat'][0]).toEqual({ kg: 82.5, reps: 5, pending: true });
+    const bodyWeight = emptyDay('2026-12-07');
+    toggleTick(bodyWeight, squat, 0, { kg: null, reps: 12 });
+    expect(bodyWeight.workout!.sets['squat'][0]).toEqual({ kg: null, reps: 12 });
+  });
+
+  it('leaves sets not ticked off out of "last time"', () => {
+    const typedOnly = dayWith((d) => enterSet(d, squat, 0, 'kg', 80));
+    const days: Days = { [typedOnly.date]: typedOnly };
+    expect(lastSets(days, '2026-12-08', 'squat')).toBeNull();
+    toggleTick(typedOnly, squat, 0);
+    expect(lastSets(days, '2026-12-08', 'squat')?.date).toBe('2026-12-07');
+  });
+
+  it('still counts sets logged before sets had a tick', () => {
+    const d: Day = {
+      ...emptyDay('2026-12-01'),
+      workout: { split: 'fullbody', type: 'A', sets: { squat: [{ kg: 80, reps: 5 }] } },
+    };
+    expect(workoutDone(d)).toBe(true);
+    expect(untickedSets(d.workout)).toBe(0);
   });
 
   it('marks a set as a warm-up and back, creating the row if needed', () => {

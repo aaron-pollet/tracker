@@ -53,10 +53,14 @@ public record DayDto(
             Instant finishedAt) {
     }
 
-    /** {@code warmup} may be left out (false): warm-ups are logged but don't count for progression. */
+    /**
+     * {@code warmup} may be left out (false): warm-ups are logged but don't count for progression. {@code pending}
+     * (typed, not ticked off yet) may be left out too, by app versions that predate it: such a set counts.
+     */
     public record SetEntry(
             @PositiveOrZero @DecimalMax("1000") BigDecimal kg,
             @Min(0) @Max(1000) Integer reps,
-            Boolean warmup) {
+            Boolean warmup,
+            Boolean pending) {
     }
 }

@@ -57,12 +57,15 @@ export function suggestWorkout(days: Days, s: string, split: Split): WorkoutDef 
   return split.workouts[(i + 1) % split.workouts.length];
 }
 
-/** Whether a set has anything typed in. */
+/** Whether a set has anything typed in (ticked off or not). */
 export const filled = (x: SetEntry | undefined) => !!x && (x.kg != null || x.reps != null);
 
-/** There's no fixed schedule: a day is a workout day once at least one set is logged. */
+/** A set that counts: something typed in and ticked off. */
+export const ticked = (x: SetEntry | undefined) => filled(x) && !x!.pending;
+
+/** There's no fixed schedule: a day is a workout day once at least one set is ticked off. */
 export const workoutDone = (d: Day | undefined) =>
-  !!d?.workout && Object.values(d.workout.sets).some((sets) => sets.some(filled));
+  !!d?.workout && Object.values(d.workout.sets).some((sets) => sets.some(ticked));
 
 /**
  * Dates with a workout, newest first. Cached per `days` object: the store replaces the object on every
@@ -94,7 +97,7 @@ export function previousSessions(days: Days, s: string, exId: string, count: num
     if (out.length === count) break;
     if (k >= s) continue;
     const sets = days[k].workout!.sets[exId];
-    if (sets?.some(filled)) out.push({ date: k, sets });
+    if (sets?.some(ticked)) out.push({ date: k, sets });
   }
   return out;
 }
@@ -103,8 +106,8 @@ export function previousSessions(days: Days, s: string, exId: string, count: num
 export const lastSets = (days: Days, s: string, exId: string): Session | null =>
   previousSessions(days, s, exId, 1)[0] ?? null;
 
-/** Filled working sets: warm-ups left out. */
-export const workingSets = (sets: SetEntry[]) => sets.filter((x) => filled(x) && !x.warmup);
+/** Ticked-off working sets: warm-ups and sets not ticked yet left out. */
+export const workingSets = (sets: SetEntry[]) => sets.filter((x) => ticked(x) && !x.warmup);
 
 /**
  * Which exercise of a slot to show, out of its choices (the program's options and any swaps): the one with
@@ -141,17 +144,17 @@ export function recentFoods(days: Days): Food[] {
   return out;
 }
 
-/** The filled sets in short form: "w 20kg×10, 50kg×7, BW×10" (w: warm-up; BW: body weight, no kg entered). */
+/** The ticked-off sets in short form: "w 20kg×10, 50kg×7, BW×10" (w: warm-up; BW: body weight, no kg entered). */
 export const setsText = (sets: SetEntry[]) =>
   sets
-    .filter(filled)
+    .filter(ticked)
     .map((x) => `${x.warmup ? 'w ' : ''}${x.kg != null ? x.kg + 'kg' : 'BW'}×${x.reps ?? '–'}`)
     .join(', ');
 
 /** "Last (1 Dec): 50kg×7, BW×10" (working sets; warm-ups counted at the end), or a first-time hint. */
 export function lastSetsLabel(last: Session | null): string {
   if (!last) return 'First time: start light, 3–4 reps in reserve.';
-  const warmups = last.sets.filter((x) => filled(x) && x.warmup).length;
+  const warmups = last.sets.filter((x) => ticked(x) && x.warmup).length;
   const extra = warmups ? ` (+${warmups} warm-up${warmups === 1 ? '' : 's'})` : '';
   return `Last (${fmtShort(last.date)}): ${setsText(workingSets(last.sets))}${extra}`;
 }

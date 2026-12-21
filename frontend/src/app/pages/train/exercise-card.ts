@@ -4,9 +4,15 @@ import { NOTE_MAX } from '../../core/exercises';
 import { parseDecimal } from '../../core/numbers';
 import { fmtKg } from '../../core/progression';
 import { platesText } from '../../core/warmup';
-import { addWarmups, enterSet, SetEdit, toggleWarmup } from '../../core/workout-session';
+import {
+  addWarmups,
+  enterSet,
+  SetEdit,
+  toggleTick,
+  toggleWarmup,
+} from '../../core/workout-session';
 import { ExerciseHistory } from '../../shared/exercise-history';
-import { ExerciseRow } from './exercise-row';
+import { ExerciseRow, SetRow } from './exercise-row';
 
 /** One exercise: swap picker, note, last time's sets, what to lift and today's set inputs. Presentational only. */
 @Component({
@@ -93,7 +99,8 @@ import { ExerciseRow } from './exercise-row';
       <p class="record" role="status">🏆 <b>New record!</b> {{ s.record }}</p>
     }
     <div class="sets">
-      <span class="hd">set</span><span class="hd">kg</span><span class="hd">reps</span>
+      <span class="hd">set</span><span class="hd">kg</span><span class="hd">reps</span
+      ><span class="hd">done</span>
       @for (r of s.rows; track r.index) {
         <button
           class="sn"
@@ -131,6 +138,17 @@ import { ExerciseRow } from './exercise-row';
           (input)="enter(r.index, 'reps', $event)"
           [attr.aria-label]="s.opt.name + ' set ' + (r.index + 1) + ' reps'"
         />
+        <button
+          class="tick"
+          type="button"
+          [class.on]="r.ticked"
+          [disabled]="!r.canTick"
+          [attr.aria-pressed]="r.ticked"
+          [attr.aria-label]="s.opt.name + ' set ' + (r.index + 1) + ': ' + tickHint(r)"
+          (click)="tick(r)"
+        >
+          ✓
+        </button>
       }
     </div>
     <div class="ex-foot">
@@ -197,7 +215,10 @@ import { ExerciseRow } from './exercise-row';
       </div>
     }
     @if (showTip()) {
-      <p class="tip">{{ s.tip }} Tap a set number to mark it as a warm-up: warm-ups don't count.</p>
+      <p class="tip">
+        {{ s.tip }} Tick ✓ each set when you've done it: only ticked sets count. Tap a set number to
+        mark it as a warm-up: warm-ups don't count.
+      </p>
     }
     @if (showHistory()) {
       <app-exercise-history class="ex-hist" [exerciseId]="s.opt.id" [name]="s.opt.name" />
@@ -213,7 +234,7 @@ export class ExerciseCard {
   readonly addSet = output<void>();
   /** A change to this exercise's sets: a value typed, a warm-up marked or warm-ups added. */
   readonly edit = output<SetEdit>();
-  /** A set's reps were entered: that set is done (its index). */
+  /** A set was ticked off: it's done (its index), time to rest. */
   readonly setDone = output<number>();
   readonly note = output<string>();
   readonly remove = output<void>();
@@ -230,7 +251,22 @@ export class ExerciseCard {
   protected enter(index: number, field: 'kg' | 'reps', e: Event) {
     const value = parseDecimal((e.target as HTMLInputElement).value);
     this.edit.emit((d, at) => enterSet(d, at, index, field, value));
-    if (field === 'reps' && value !== null) this.setDone.emit(index);
+  }
+
+  /** What tapping the tick does, for screen readers. */
+  protected tickHint(r: SetRow): string {
+    if (r.ticked) return 'done, tap to undo';
+    if (!r.canTick) return 'enter it first';
+    return r.suggested.kg !== null || r.suggested.reps !== null
+      ? 'tap when done, empty boxes take last time'
+      : 'tap when done';
+  }
+
+  /** Ticks a set off (it counts from now, and the rest starts) or takes the tick back. */
+  protected tick(r: SetRow) {
+    if (!r.canTick) return;
+    this.edit.emit((d, at) => toggleTick(d, at, r.index, r.suggested));
+    if (!r.ticked) this.setDone.emit(r.index);
   }
 
   /** Toggles a set between warm-up and working set. */

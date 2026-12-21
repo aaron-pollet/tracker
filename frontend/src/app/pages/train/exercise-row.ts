@@ -1,6 +1,7 @@
 import {
   defaultOption,
   filled,
+  ticked,
   lastSetsLabel,
   previousSessions,
   Session,
@@ -13,7 +14,7 @@ import { adviceText, nextStep, progressionTip, ProgressionInput } from '../../co
 import { restSeconds } from '../../core/rest';
 import { ExerciseOption, Slot, WorkoutDef } from '../../core/splits';
 import { warmupPlan, WarmupPlan } from '../../core/warmup';
-import type { SetTarget } from '../../core/workout-session';
+import type { SetTarget, Suggested } from '../../core/workout-session';
 
 /** What every row of one workout on one day shares. */
 export interface RowContext {
@@ -28,11 +29,18 @@ export interface RowContext {
   notes: Record<string, string>;
 }
 
-/** One set row: its label ("W" for a warm-up, else the working set's number) and last time's matching set. */
+/**
+ * One set row: its label ("W" for a warm-up, else the working set's number), last time's matching set (shown as
+ * the placeholder, and taken for the boxes left empty when the row is ticked), and its tick: `canTick` once
+ * something is typed in or there's last time's set to take, `ticked` once it counts.
+ */
 export interface SetRow {
   index: number;
   label: string;
   warmup: boolean;
+  canTick: boolean;
+  ticked: boolean;
+  suggested: Suggested;
   placeholder: { kg: string; reps: string };
 }
 
@@ -143,26 +151,36 @@ function buildRow(
 }
 
 /**
- * The set rows: the planned working sets plus any warm-ups and added rows. Each row's placeholder is last
- * time's set of the same kind in the same order (the 2nd working set shows last time's 2nd working set).
+ * The set rows: the planned working sets plus any warm-ups and added rows. Each row suggests (as its
+ * placeholder, and for the boxes left empty when ticked) last time's set of the same kind in the same order (the
+ * 2nd working set shows last time's 2nd working set); without one, today's last row of that kind with something
+ * typed in, ticked or not, so a first session repeats set 1 with one tap.
  */
 function setRows(mine: SetEntry[], last: Session | null, working: number): SetRow[] {
   const warmups = mine.filter((x) => x.warmup).length;
   const count = Math.min(MAX_SETS, Math.max(working + warmups, mine.length));
-  const lastWarmups = (last?.sets ?? []).filter((x) => filled(x) && x.warmup);
+  const lastWarmups = (last?.sets ?? []).filter((x) => ticked(x) && x.warmup);
   const lastWorking = workingSets(last?.sets ?? []);
   const shown = (v: number | null | undefined) => (v == null ? '' : String(v));
   const rows: SetRow[] = [];
   let w = 0;
   let n = 0;
+  /** Today's last row of each kind with something typed in. */
+  const above: { warmup?: SetEntry; working?: SetEntry } = {};
   for (let index = 0; index < count; index++) {
     const warmup = !!mine[index]?.warmup;
-    const prev = warmup ? lastWarmups[w++] : lastWorking[n++];
+    const kind = warmup ? 'warmup' : 'working';
+    const prev = (warmup ? lastWarmups[w++] : lastWorking[n++]) ?? above[kind];
+    const suggested = { kg: prev?.kg ?? null, reps: prev?.reps ?? null };
+    if (filled(mine[index])) above[kind] = mine[index];
     rows.push({
       index,
       label: warmup ? 'W' : String(n),
       warmup,
-      placeholder: { kg: shown(prev?.kg), reps: shown(prev?.reps) },
+      canTick: filled(mine[index]) || filled(suggested),
+      ticked: ticked(mine[index]),
+      suggested,
+      placeholder: { kg: shown(suggested.kg), reps: shown(suggested.reps) },
     });
   }
   return rows;

@@ -35,16 +35,22 @@ public class WorkoutSet {
     @Column(nullable = false)
     private boolean warmup;
 
+    /** Typed in but not ticked off yet: stored, but it doesn't count. */
+    @Column(nullable = false)
+    private boolean pending;
+
     protected WorkoutSet() {
     }
 
-    public WorkoutSet(DayLog day, String exerciseId, int setIndex, BigDecimal kg, Integer reps, boolean warmup) {
+    public WorkoutSet(DayLog day, String exerciseId, int setIndex, BigDecimal kg, Integer reps, boolean warmup,
+                      boolean pending) {
         this.day = day;
         this.exerciseId = exerciseId;
         this.setIndex = setIndex;
         this.kg = kg;
         this.reps = reps;
         this.warmup = warmup;
+        this.pending = pending;
     }
 
     public String getExerciseId() { return exerciseId; }
@@ -52,4 +58,5 @@ public class WorkoutSet {
     public BigDecimal getKg() { return kg; }
     public Integer getReps() { return reps; }
     public boolean isWarmup() { return warmup; }
+    public boolean isPending() { return pending; }
 }
