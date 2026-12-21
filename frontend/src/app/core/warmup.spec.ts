@@ -45,7 +45,7 @@ describe('warm-up sets', () => {
     );
   });
 
-  it('logs warm-ups before the sets already typed, dropping empty rows', () => {
+  it('logs warm-ups before the sets already typed, dropping empty rows, each waiting for its tick', () => {
     const d: Day = {
       ...emptyDay('2026-01-01'),
       workout: {
@@ -62,8 +62,8 @@ describe('warm-up sets', () => {
     const at = { split: 'fullbody', type: 'A', slotChoices: ['squat'], exerciseId: 'squat' };
     addWarmups(d, at, warmupSets(70, 'barbellLower').slice(0, 2));
     expect(d.workout!.sets['squat']).toEqual([
-      { kg: 20, reps: 10, warmup: true },
-      { kg: 35, reps: 8, warmup: true },
+      { kg: 20, reps: 10, warmup: true, pending: true },
+      { kg: 35, reps: 8, warmup: true, pending: true },
       { kg: 70, reps: 8 },
     ]);
   });

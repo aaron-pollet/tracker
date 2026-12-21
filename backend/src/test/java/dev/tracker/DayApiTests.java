@@ -249,6 +249,19 @@ class DayApiTests {
     }
 
     @Test
+    void keepsWhetherASetIsTickedOff() throws Exception {
+        String body = day("2027-03-01", "",
+                """
+                {"split":"fullbody","type":"A","sets":{"squat":[{"kg":80,"reps":8},{"kg":82.5,"reps":6,"pending":true}]}}""");
+        mvc.perform(authed(put("/api/days/2027-03-01")).contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isOk());
+        mvc.perform(authed(get("/api/days/2027-03-01")))
+                .andExpect(jsonPath("$.workout.sets.squat[0].pending").value(false))
+                .andExpect(jsonPath("$.workout.sets.squat[1].pending").value(true))
+                .andExpect(jsonPath("$.workout.sets.squat[1].kg").value(82.5));
+    }
+
+    @Test
     void healthIsPublic() throws Exception {
         mvc.perform(get("/actuator/health")).andExpect(status().isOk());
     }

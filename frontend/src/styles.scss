@@ -593,7 +593,7 @@ select.in {
 }
 .sets {
   display: grid;
-  grid-template-columns: 28px minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-columns: 28px minmax(0, 1fr) minmax(0, 1fr) 40px;
   gap: 6px 8px;
   align-items: center;
 }
@@ -1500,4 +1500,25 @@ app-shell:has(.rest-bar) main {
 }
 .steps li + li {
   margin-top: 8px;
+}
+
+/* The tick after each set: only ticked sets count. */
+.sets .tick {
+  height: 40px;
+  border-radius: 10px;
+  border: 1.5px solid var(--line);
+  background: transparent;
+  color: var(--muted);
+  font-size: 18px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.sets .tick:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+.sets .tick.on {
+  background: var(--good);
+  border-color: var(--good);
+  color: #fff;
 }

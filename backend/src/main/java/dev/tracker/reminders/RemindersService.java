@@ -123,7 +123,7 @@ public class RemindersService {
 
     private Logged logged(LocalDate date) {
         return days.get(date)
-                .map(d -> new Logged(d.weight() != null, d.workout() != null))
+                .map(d -> new Logged(d.weight() != null, DayService.trained(d.workout())))
                 .orElse(new Logged(false, false));
     }
 

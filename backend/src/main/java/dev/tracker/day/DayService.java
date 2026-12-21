@@ -37,14 +37,27 @@ public class DayService {
                           Instant startedAt, Instant finishedAt) {
     }
 
-    /** One set; either value may be missing (body weight, or not done yet). A warm-up is kept even when empty. */
-    public record SetEntry(BigDecimal kg, Integer reps, boolean warmup) {
+    /**
+     * One set; either value may be missing (body weight, or not done yet). A warm-up is kept even when empty.
+     * {@code pending}: typed in but not ticked off, so it doesn't count yet.
+     */
+    public record SetEntry(BigDecimal kg, Integer reps, boolean warmup, boolean pending) {
 
-        static final SetEntry EMPTY = new SetEntry(null, null, false);
+        static final SetEntry EMPTY = new SetEntry(null, null, false, false);
 
         boolean isEmpty() {
             return kg == null && reps == null && !warmup;
         }
+
+        /** Something was lifted and ticked off. */
+        public boolean isDone() {
+            return (kg != null || reps != null) && !pending;
+        }
+    }
+
+    /** Whether the workout has a set that was ticked off: one that counts as having trained. */
+    public static boolean trained(Workout w) {
+        return w != null && w.sets().values().stream().flatMap(List::stream).anyMatch(SetEntry::isDone);
     }
 
     /** Imported food sorts before the food logged in the app. */
@@ -182,7 +195,7 @@ public class DayService {
             for (int i = 0; i < entries.size(); i++) {
                 SetEntry s = entries.get(i);
                 if (s != null && !s.isEmpty()) {
-                    log.getSets().add(new WorkoutSet(log, exerciseId, i, s.kg(), s.reps(), s.warmup()));
+                    log.getSets().add(new WorkoutSet(log, exerciseId, i, s.kg(), s.reps(), s.warmup(), s.pending()));
                 }
             }
         });
@@ -211,7 +224,7 @@ public class DayService {
             while (list.size() < s.getSetIndex()) {
                 list.add(SetEntry.EMPTY);
             }
-            list.add(new SetEntry(s.getKg(), s.getReps(), s.isWarmup()));
+            list.add(new SetEntry(s.getKg(), s.getReps(), s.isWarmup(), s.isPending()));
         }
         return sets;
     }

@@ -101,5 +101,39 @@ describe('exercise rows', () => {
       ['1', '100'],
       ['2', ''],
     ]);
+    // An empty row can be ticked when last time had a matching set: ticking takes its values.
+    expect(r.rows.slice(0, 3).map((x) => [x.canTick, x.suggested])).toEqual([
+      [true, { kg: 40, reps: 8 }],
+      [true, { kg: 100, reps: 3 }],
+      [false, { kg: null, reps: null }],
+    ]);
+  });
+
+  it("suggests today's row above when last time has no matching set, ticked or not", () => {
+    const squat = choices.program[0];
+    const r = programRow(
+      ctx({
+        sets: {
+          [squat.id]: [
+            { kg: 20, reps: 10, warmup: true, pending: true },
+            { kg: 60, reps: 5, pending: true },
+            { kg: null, reps: null },
+          ],
+        },
+      }),
+      slot,
+      squat,
+      choices,
+    );
+    expect(r.rows.map((x) => [x.label, x.suggested, x.canTick])).toEqual([
+      ['W', { kg: null, reps: null }, true],
+      ['1', { kg: null, reps: null }, true],
+      ['2', { kg: 60, reps: 5 }, true],
+      ...Array.from({ length: squat.sets - 2 }, (_, i) => [
+        String(i + 3),
+        { kg: 60, reps: 5 },
+        true,
+      ]),
+    ]);
   });
 });
