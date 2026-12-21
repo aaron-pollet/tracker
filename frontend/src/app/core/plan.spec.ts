@@ -20,6 +20,11 @@ describe('plan rules', () => {
     }
   });
 
+  it('fills any other target with carbs around the nearest plan protein and fat', () => {
+    expect(macrosFor(2400)).toEqual({ protein: 180, fat: 80, carbs: 240 }); // nearest: 2600
+    expect(macrosFor(1750)).toEqual({ protein: 180, fat: 65, carbs: 111 }); // nearest: 1800
+  });
+
   it('colours a 7-day average against the plan', () => {
     expect(weightStatus(100, 100.6)).toBe('good'); // ahead
     expect(weightStatus(101.1, 100.6)).toBe('good'); // 0.5 over

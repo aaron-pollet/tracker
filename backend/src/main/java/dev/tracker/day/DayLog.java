@@ -23,6 +23,10 @@ public class DayLog {
 
     private BigDecimal weight;
 
+    /** The weight came from Apple Health, so the next import may replace it. */
+    @Column(name = "weight_imported", nullable = false)
+    private boolean weightImported;
+
     private boolean tennis;
 
     @Column(name = "workout_split")
@@ -61,7 +65,13 @@ public class DayLog {
 
     public LocalDate getDate() { return date; }
     public BigDecimal getWeight() { return weight; }
-    public void setWeight(BigDecimal weight) { this.weight = weight; }
+    public boolean isWeightImported() { return weightImported; }
+
+    /** A weight and where it came from: the app (false) or Apple Health (true). */
+    public void setWeight(BigDecimal weight, boolean imported) {
+        this.weight = weight;
+        this.weightImported = weight != null && imported;
+    }
     public boolean isTennis() { return tennis; }
     public void setTennis(boolean tennis) { this.tennis = tennis; }
     public String getWorkoutSplit() { return workoutSplit; }

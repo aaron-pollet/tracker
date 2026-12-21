@@ -19,11 +19,13 @@ import java.util.Map;
 /**
  * One day as the frontend sees it, validated at the edge. PUT replaces the whole day, so the client
  * always sends the complete state and retries are harmless. {@code measurements} (cm by body part) may be
- * left out, by app versions that predate it: the stored ones are then kept. Mapped to {@link DayService.Day} by the controller.
+ * left out, by app versions that predate it: the stored ones are then kept. {@code weightImported} and a food's
+ * {@code imported} say what came from Apple Health; they are only read out (the server decides them). Mapped to {@link DayService.Day} by the controller.
  */
 public record DayDto(
         @NotNull LocalDate date,
         @DecimalMin("30.0") @DecimalMax("300.0") BigDecimal weight,
+        Boolean weightImported,
         boolean tennis,
         @NotNull @Size(max = 100) List<@Valid Food> foods,
         @Valid Workout workout,
@@ -38,7 +40,8 @@ public record DayDto(
             @PositiveOrZero @DecimalMax("20000") BigDecimal kcal,
             @PositiveOrZero @DecimalMax("2000") BigDecimal p,
             @PositiveOrZero @DecimalMax("2000") BigDecimal c,
-            @PositiveOrZero @DecimalMax("2000") BigDecimal f) {
+            @PositiveOrZero @DecimalMax("2000") BigDecimal f,
+            Boolean imported) {
     }
 
     /** startedAt / finishedAt come from the workout timer; either may be null. */

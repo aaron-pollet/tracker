@@ -59,24 +59,25 @@ public class DayController {
 
     private static DayDto toDto(DayService.Day d) {
         List<DayDto.Food> foods = d.foods().stream()
-                .map(f -> new DayDto.Food(f.name(), f.kcal(), f.protein(), f.carbs(), f.fat()))
+                .map(f -> new DayDto.Food(f.name(), f.kcal(), f.protein(), f.carbs(), f.fat(), f.imported()))
                 .toList();
         DayService.Workout w = d.workout();
         DayDto.Workout workout = w == null ? null : new DayDto.Workout(w.split(), w.type(),
                 mapSets(w.sets(), s -> new DayDto.SetEntry(s.kg(), s.reps(), s.warmup())), w.startedAt(), w.finishedAt());
-        return new DayDto(d.date(), d.weight(), d.tennis(), foods, workout, d.measurements());
+        return new DayDto(d.date(), d.weight(), d.weightImported(), d.tennis(), foods, workout, d.measurements());
     }
 
     private static DayService.Day fromDto(DayDto d) {
         List<DayService.Food> foods = d.foods().stream()
-                .map(f -> new DayService.Food(f.name(), f.kcal(), f.p(), f.c(), f.f()))
+                .map(f -> new DayService.Food(f.name(), f.kcal(), f.p(), f.c(), f.f(), Boolean.TRUE.equals(f.imported())))
                 .toList();
         DayDto.Workout w = d.workout();
         DayService.Workout workout = w == null ? null : new DayService.Workout(w.split(), w.type(),
                 mapSets(w.sets(), s -> s == null ? null
                         : new DayService.SetEntry(s.kg(), s.reps(), Boolean.TRUE.equals(s.warmup()))),
                 w.startedAt(), w.finishedAt());
-        return new DayService.Day(d.date(), d.weight(), d.tennis(), foods, workout, d.measurements());
+        // weightImported is the server's to decide (see DayService.put).
+        return new DayService.Day(d.date(), d.weight(), false, d.tennis(), foods, workout, d.measurements());
     }
 
     /** Maps every set, keeping exercise order and set positions (Stream.toList keeps nulls). */

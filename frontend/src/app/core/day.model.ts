@@ -8,6 +8,8 @@ export interface Food {
   p: number;
   c: number;
   f: number;
+  /** The day's totals from Apple Health (Cronometer): read-only here, replaced by the next import. */
+  imported?: true;
 }
 
 export interface SetEntry {
@@ -50,6 +52,8 @@ export const MEASURE_MAX = 300;
 export interface Day {
   date: string;
   weight: number | null;
+  /** The weight came from Apple Health; typing one in the app replaces it. */
+  weightImported?: true;
   tennis: boolean;
   foods: Food[];
   workout: Workout | null;
@@ -110,13 +114,24 @@ const toId = (v: unknown) => (typeof v === 'string' && ID.test(v) ? v : null);
 export function normalizeFood(raw: unknown): Food {
   const f = loose(raw);
   const name = typeof f['name'] === 'string' ? f['name'].trim().slice(0, FOOD_NAME_MAX) : '';
-  return {
+  const food: Food = {
     name: name || UNNAMED_FOOD,
     kcal: toNumber(f['kcal']) ?? 0,
     p: toNumber(f['p']) ?? 0,
     c: toNumber(f['c']) ?? 0,
     f: toNumber(f['f']) ?? 0,
   };
+  if (f['imported'] === true) food.imported = true;
+  return food;
+}
+
+/** Food logged in this app, not imported from Apple Health. */
+export const ownFoods = (foods: Food[]) => foods.filter((f) => !f.imported);
+
+/** Sets the day's weight as typed in the app (null clears it). */
+export function setWeight(d: Day, weight: number | null) {
+  d.weight = weight;
+  delete d.weightImported;
 }
 
 function toSet(raw: unknown): SetEntry {
@@ -168,7 +183,7 @@ export function normalizeDay(raw: unknown, date?: string): Day | null {
   const r = loose(raw);
   const d = String(r['date'] ?? date ?? '');
   if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) return null;
-  return {
+  const day: Day = {
     date: d,
     weight: toWeight(toNumber(r['weight'])),
     tennis: !!r['tennis'],
@@ -176,6 +191,8 @@ export function normalizeDay(raw: unknown, date?: string): Day | null {
     workout: toWorkout(r['workout']),
     measurements: toMeasurements(r['measurements']),
   };
+  if (r['weightImported'] === true && day.weight !== null) day.weightImported = true;
+  return day;
 }
 
 /** Whether anything was logged on the day. */

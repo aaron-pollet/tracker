@@ -1478,3 +1478,26 @@ app-shell:has(.rest-bar) main {
 .rem-time {
   width: 110px;
 }
+
+/* Apple Health card: a value to copy (URL, key) next to its button. */
+.copy-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin-top: 8px;
+}
+.copy-val {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: 12px;
+  padding: 6px 8px;
+  border-radius: 8px;
+  background: var(--bg);
+}
+.steps {
+  padding-left: 18px;
+}
+.steps li + li {
+  margin-top: 8px;
+}

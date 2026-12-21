@@ -3,9 +3,10 @@ import { RouterLink } from '@angular/router';
 import { isCheckInDay } from '../../core/check-in';
 import { fmtShort } from '../../core/dates';
 import { avgWeight, r0, suggestWorkout, totals, workoutDone } from '../../core/day-math';
-import { toWeight, WEIGHT_MAX, WEIGHT_MIN } from '../../core/day.model';
+import { adaptiveSummary } from '../../core/adaptive';
+import { setWeight, toWeight, WEIGHT_MAX, WEIGHT_MIN } from '../../core/day.model';
 import { parseDecimal } from '../../core/numbers';
-import { macrosFor, PROTEIN_FLOOR, proteinLow, targetFor, weightStatus } from '../../core/plan';
+import { macrosFor, PROTEIN_FLOOR, proteinLow, weightStatus } from '../../core/plan';
 import { findWorkout } from '../../core/splits';
 import { TrackerStore } from '../../core/tracker.store';
 import { Meter } from '../../shared/meter';
@@ -23,7 +24,8 @@ import { Meter } from '../../shared/meter';
     }
     <section class="card">
       <h2>
-        <span>Calories</span><span>target {{ r0(t().kcal) }}</span>
+        <span>Calories</span
+        ><span>{{ adaptiveOn() ? 'adaptive' : 'target' }} {{ r0(t().kcal) }}</span>
       </h2>
       <div class="big">
         <span class="num">{{ r0(abs(left())) }}</span><span>{{
@@ -42,6 +44,9 @@ import { Meter } from '../../shared/meter';
           </div>
         }
       </div>
+      @if (adaptiveNote(); as note) {
+        <p class="note mt12">{{ note }}</p>
+      }
       @if (proteinLow()) {
         <p class="note mt12">
           Protein is under your {{ proteinFloor }} g floor. Prioritise a lean protein in the next
@@ -78,7 +83,9 @@ import { Meter } from '../../shared/meter';
       @if (weightError(); as err) {
         <p id="wErr" class="note bad mt8" role="alert">{{ err }}</p>
       } @else if (d().weight !== null) {
-        <p class="note good mt8" role="status">✓ {{ d().weight }} kg saved</p>
+        <p class="note good mt8" role="status">
+          ✓ {{ d().weight }} kg {{ d().weightImported ? 'from Apple Health' : 'saved' }}
+        </p>
       }
       <p class="note mt10">
         @if (avg(); as a) {
@@ -131,7 +138,15 @@ export class Today {
   protected readonly proteinFloor = PROTEIN_FLOOR;
 
   protected readonly d = this.store.curDay;
-  protected readonly t = computed(() => targetFor(this.store.cur()));
+  protected readonly t = computed(() => this.store.target(this.store.cur()));
+  /** The adaptive target is the one in use on this day. */
+  protected readonly adaptiveOn = computed(
+    () => this.store.kcalMode() === 'adaptive' && this.store.cur() >= this.store.today(),
+  );
+  /** What the adaptive estimate says, in adaptive mode only. */
+  protected readonly adaptiveNote = computed(() =>
+    this.adaptiveOn() ? adaptiveSummary(this.store.adaptive()) : null,
+  );
   protected readonly tot = computed(() => totals(this.d().foods));
   protected readonly left = computed(() => this.t().kcal - this.tot().kcal);
   protected readonly proteinLow = computed(() => proteinLow(this.tot(), this.t().kcal));
@@ -190,7 +205,7 @@ export class Today {
     }
     this.weightError.set(null);
     if (weight === this.d().weight) return;
-    this.store.update(this.store.cur(), (d) => (d.weight = weight));
+    this.store.update(this.store.cur(), (d) => setWeight(d, weight));
   }
 
   protected setTennis(on: boolean) {

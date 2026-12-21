@@ -1,5 +1,5 @@
 import { addDays, fmtShort } from './dates';
-import { Day, Days, Food, SetEntry } from './day.model';
+import { Day, Days, Food, ownFoods, SetEntry } from './day.model';
 import { ExerciseOption, Split, WorkoutDef } from './splits';
 
 export interface Totals {
@@ -130,7 +130,7 @@ export function recentFoods(days: Days): Food[] {
   const out: Food[] = [];
   const seen = new Set<string>();
   for (const k of Object.keys(days).sort().reverse()) {
-    for (const f of days[k].foods.slice().reverse()) {
+    for (const f of ownFoods(days[k].foods).reverse()) {
       const key = f.name.trim().toLowerCase();
       if (!key || seen.has(key)) continue;
       seen.add(key);

@@ -34,11 +34,15 @@ public class FoodEntry {
     private BigDecimal carbs;
     private BigDecimal fat;
 
+    /** Came from Apple Health: replaced by the next import, never by the app's own saves. */
+    @Column(nullable = false)
+    private boolean imported;
+
     protected FoodEntry() {
     }
 
     public FoodEntry(DayLog day, int position, String name,
-                     BigDecimal kcal, BigDecimal protein, BigDecimal carbs, BigDecimal fat) {
+                     BigDecimal kcal, BigDecimal protein, BigDecimal carbs, BigDecimal fat, boolean imported) {
         this.day = day;
         this.position = position;
         this.name = name;
@@ -46,6 +50,7 @@ public class FoodEntry {
         this.protein = protein;
         this.carbs = carbs;
         this.fat = fat;
+        this.imported = imported;
     }
 
     public String getName() { return name; }
@@ -53,4 +58,5 @@ public class FoodEntry {
     public BigDecimal getProtein() { return protein; }
     public BigDecimal getCarbs() { return carbs; }
     public BigDecimal getFat() { return fat; }
+    public boolean isImported() { return imported; }
 }
