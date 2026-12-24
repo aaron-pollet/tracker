@@ -120,6 +120,14 @@ const nealSquat = () =>
     neal('gobletsquat', 'Goblet squats', null),
   );
 
+/**
+ * The home workouts: light dumbbells still build muscle when sets go close to failure (about 6–30 reps), so
+ * with a 16 kg cap they progress through reps and harder variations instead of weight.
+ */
+export const HOME_SPLIT = 'home';
+const HOME_PROGRESSION =
+  'Stop each set 1–2 reps short of failure. Top of the range on every set? Make it harder, in this order: more reps (up to ~30), a 3–4 s lowering, a pause at the bottom, 1.5 reps, then a harder variation (one leg, feet up, a DB on dips). Rest 2–3 min on the big lifts, 60–90 s on the small ones.';
+
 export const SPLITS: Split[] = [
   {
     id: 'fullbody',
@@ -621,6 +629,70 @@ export const SPLITS: Split[] = [
             one('deadlift', 'Deadlift (T1)', 5, '3+'),
             one('bbohp-t2', 'Overhead press (T2)', 3, '10'),
             one('dbrow', 'DB row (T3)', 3, '15+'),
+          ],
+        ],
+      },
+    ],
+  },
+  {
+    id: HOME_SPLIT,
+    name: 'Home',
+    description:
+      'Two full-body workouts for days you can’t make it to the gym: parallel dip bars and dumbbells up to 16 kg. Alternate A/B.',
+    progression: HOME_PROGRESSION,
+    workouts: [
+      {
+        id: 'A',
+        name: 'Home A',
+        blocks: [
+          [
+            one('bss', 'Bulgarian split squats (2 × DB)', 3, '8–15', {
+              tip: 'Reps per leg. Rear foot on a chair, 3 s down, deep bottom. Rest 2–3 min.',
+            }),
+            one('dips', 'Dips', 3, '6–12', {
+              tip: 'Lean forward a little, shoulders just below the elbows. Past 15 reps: hold a DB between your feet. Superset with inverted rows.',
+            }),
+            one('revrow', 'Inverted rows under the dip bars', 3, '8–15', {
+              tip: 'On your back under the bars, body straight. Harder: feet on a chair.',
+            }),
+            one('sldbrdl', 'Single-leg DB RDLs', 3, '8–12', {
+              tip: 'Reps per leg. Hips back until the hamstring stretches.',
+            }),
+            one('ohp', 'Seated DB shoulder press', 3, '8–15'),
+            one('dipbarlegraise', 'Leg raises on dip bars', 3, '8–15', {
+              tip: 'Curl the pelvis up instead of swinging the legs.',
+            }),
+            one('slcalf', 'Single-leg DB calf raises', 3, '10–20', {
+              tip: 'On a step, 1–2 s pause in the bottom stretch.',
+            }),
+          ],
+        ],
+      },
+      {
+        id: 'B',
+        name: 'Home B',
+        blocks: [
+          [
+            one('hegoblet', 'Heels-elevated goblet squat (1.5 reps)', 3, '10–20', {
+              tip: 'Down, halfway up, down again, then all the way up = 1 rep. Heels on a plate or book.',
+            }),
+            one('deficitpushup', 'Deficit push-ups', 3, AMRAP, {
+              tip: 'Hands on the dumbbells, chest below them. Stop 1–2 reps short of failure. Superset with DB rows. Harder: feet up.',
+            }),
+            one('dbrow', 'One-arm DB rows', 3, '10–15', {
+              tip: '1 s squeeze at the top, full stretch at the bottom.',
+            }),
+            one('slhipthrust', 'Single-leg DB hip thrusts', 3, '10–20', {
+              tip: 'Reps per leg. Upper back on the couch, DB on the hip.',
+            }),
+            one('towelcurl', 'Towel slide leg curl', 3, '8–15', {
+              tip: 'Heels on a towel on a smooth floor. Two legs first, then one.',
+            }),
+            one('lateralraise', 'Lateral raises', 3, '12–20'),
+            one('dbohtriext', 'DB overhead triceps extension', 2, '10–15', {
+              tip: 'Superset with incline curls. Deep stretch behind the head.',
+            }),
+            one('inclinecurl', 'DB incline curls', 2, '10–15'),
           ],
         ],
       },

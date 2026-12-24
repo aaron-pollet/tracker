@@ -52,6 +52,7 @@ const GROUPS: { label: string; items: [string, string][] }[] = [
       ['machinedip', 'Machine dips'],
       ['wpushup', 'Weighted push-ups'],
       ['pushup', 'Push-ups'],
+      ['deficitpushup', 'Deficit push-ups'],
     ],
   },
   {
@@ -83,6 +84,7 @@ const GROUPS: { label: string; items: [string, string][] }[] = [
       ['hacksquat', 'Hack squat'],
       ['smithsquat', 'Smith machine squat'],
       ['gobletsquat', 'Goblet squat'],
+      ['hegoblet', 'Heels-elevated goblet squat (1.5 reps)'],
     ],
   },
   {
@@ -108,6 +110,7 @@ const GROUPS: { label: string; items: [string, string][] }[] = [
       ['hyperext', 'Hyperextensions'],
       ['pullthrough', 'Cable pull-throughs'],
       ['hipthrust', 'Barbell hip thrusts'],
+      ['slhipthrust', 'Single-leg DB hip thrusts'],
     ],
   },
   { label: 'Olympic lifts', items: [['hangclean', 'Power hang cleans']] },
@@ -127,6 +130,7 @@ const GROUPS: { label: string; items: [string, string][] }[] = [
       ['seatedlegcurl', 'Seated leg curl'],
       ['nordic', 'Nordic curls'],
       ['ballcurl', 'Stability-ball leg curl'],
+      ['towelcurl', 'Towel slide leg curl'],
     ],
   },
   {
@@ -136,6 +140,7 @@ const GROUPS: { label: string; items: [string, string][] }[] = [
       ['seatedcalf', 'Seated calf raises'],
       ['legpresscalf', 'Leg-press calf raises'],
       ['smithcalf', 'Smith machine calf raises'],
+      ['slcalf', 'Single-leg DB calf raises'],
     ],
   },
   {
@@ -166,6 +171,7 @@ const GROUPS: { label: string; items: [string, string][] }[] = [
       ['tripushdown', 'Triceps push-downs'],
       ['ohtriext', 'Overhead cable triceps extension'],
       ['ohtriext1', 'One-arm overhead triceps extension'],
+      ['dbohtriext', 'DB overhead triceps extension'],
       ['frenchpress', 'French press'],
       ['skullcrusher', 'Skull-crushers'],
       ['cgbench', 'Close-grip bench press'],
@@ -207,6 +213,7 @@ const GROUPS: { label: string; items: [string, string][] }[] = [
       ['kneeraise', 'Hanging knee raises'],
       ['sidekneeup', 'Side-to-side knee ups'],
       ['captainsraise', "Captain's chair knee raises"],
+      ['dipbarlegraise', 'Leg raises on dip bars'],
       ['cablecrunch', 'Cable crunches'],
       ['abwheel', 'Ab-wheel rollouts'],
       ['declinecrunch', 'Decline crunches'],

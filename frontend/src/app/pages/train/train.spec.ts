@@ -86,3 +86,19 @@ describe('Train: your own workouts', () => {
     expect(el.textContent).toContain('Extra exercises');
   });
 });
+
+describe('Train: home workouts', () => {
+  it('starts a home workout without changing the split', () => {
+    const { el, click, button, type, store } = render();
+    click('Home A');
+
+    expect(button('Home A').getAttribute('aria-pressed')).toBe('true');
+    expect(el.textContent).toContain('Inverted rows under the dip bars');
+    type('[aria-label="Dips set 1 kg"]', '0');
+    expect(store.curDay().workout).toMatchObject({ split: 'home', type: 'A' });
+    expect(store.activeSplitId()).toBe('fullbody');
+    // The day now belongs to the home split, so its own card shows the workouts instead.
+    expect(el.textContent).toContain('Home split');
+    expect(el.querySelector('app-home-workouts')).toBeNull();
+  });
+});

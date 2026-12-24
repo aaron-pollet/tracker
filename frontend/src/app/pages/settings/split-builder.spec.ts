@@ -79,7 +79,9 @@ describe('Settings: build your own split', () => {
     const train = render(Train);
     expect(train.el.textContent).toContain('My split');
     expect(train.el.textContent).toContain('Edit your split');
-    const days = [...train.el.querySelectorAll('.seg button')].map((b) => b.textContent!.trim());
+    const days = [...train.el.querySelectorAll('app-workout-picker .seg button')].map((b) =>
+      b.textContent!.trim(),
+    );
     expect(days).toEqual(['Day 1', 'Legs', 'Clear']);
     expect(train.el.querySelectorAll('app-exercise-card').length).toBe(1);
     expect(train.el.querySelector('app-exercise-card')!.textContent).toContain('Bench press');
