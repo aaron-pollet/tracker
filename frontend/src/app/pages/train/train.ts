@@ -4,6 +4,7 @@ import { workoutKey } from '../../core/exercises';
 import { CUSTOM_SPLIT, isBuiltSplit } from '../../core/custom-workouts';
 import { chooseWorkout, WorkoutChoice } from '../../core/workout-choice';
 import { WARMUP_REST_S } from '../../core/rest';
+import { HOME_SPLIT } from '../../core/splits';
 import { RestTimer } from '../../core/rest-timer.service';
 import { TrackerStore } from '../../core/tracker.store';
 import { clearWorkout, isWorkout, removeExerciseSets, SetEdit } from '../../core/workout-session';
@@ -11,6 +12,7 @@ import { AddExercise } from '../../shared/add-exercise';
 import { DeloadHint } from './deload-hint';
 import { ExerciseCard } from './exercise-card';
 import { ExerciseRow, extraRow, programRows, RowContext, setTargetOf } from './exercise-row';
+import { HomeWorkouts } from './home-workouts';
 import { MyWorkouts } from './my-workouts';
 import { WorkoutPicker } from './workout-picker';
 import { WorkoutTimer } from './workout-timer';
@@ -23,7 +25,15 @@ const perScreen = <T>(source: () => string, initial: () => T) =>
 @Component({
   selector: 'app-train',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ExerciseCard, WorkoutTimer, AddExercise, WorkoutPicker, MyWorkouts, DeloadHint],
+  imports: [
+    ExerciseCard,
+    WorkoutTimer,
+    AddExercise,
+    WorkoutPicker,
+    MyWorkouts,
+    HomeWorkouts,
+    DeloadHint,
+  ],
   template: `
     <app-my-workouts
       [current]="split().id === free ? workout().id : null"
@@ -40,6 +50,13 @@ const perScreen = <T>(source: () => string, initial: () => T) =>
       (picked)="pick.set($event)"
       (cleared)="clear()"
     />
+
+    @if (program().id !== home) {
+      <app-home-workouts
+        [current]="{ split: split().id, id: workout().id }"
+        (picked)="pick.set($event)"
+      />
+    }
 
     <app-deload-hint />
 
@@ -113,6 +130,7 @@ export class Train {
   private readonly day = this.store.curDay;
 
   protected readonly free = CUSTOM_SPLIT;
+  protected readonly home = HOME_SPLIT;
 
   /** The split: a day logged with one keeps it (a free workout doesn't count); otherwise the active split. */
   protected readonly program = computed(() => {
